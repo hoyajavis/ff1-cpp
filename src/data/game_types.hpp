@@ -1,6 +1,7 @@
 #ifndef GAME_TYPES_HPP
 #define GAME_TYPES_HPP
 
+#include "input_types.hpp"
 #include <string>
 #include <vector>
 #include <array>
@@ -23,6 +24,12 @@ enum class ClassType : uint8_t {
     WHITE_WIZARD = 10,
     BLACK_WIZARD = 11,
     NONE = 255
+};
+
+// Map Types
+enum class MapType : uint8_t {
+    OVERWORLD = 0,
+    STANDARD_MAP = 1
 };
 
 // Target Categories
@@ -53,6 +60,7 @@ namespace Element {
 namespace Status {
     constexpr uint8_t NONE      = 0x00;
     constexpr uint8_t DEATH     = 0x01; // AIL_DEAD
+    constexpr uint8_t DEAD      = 0x01;
     constexpr uint8_t STONE     = 0x02; // AIL_STONE
     constexpr uint8_t POISON    = 0x04; // AIL_POISON
     constexpr uint8_t BLIND     = 0x08; // AIL_DARK
@@ -70,15 +78,16 @@ enum class VehicleType : uint8_t {
     AIRSHIP = 8
 };
 
-// Shop Types
+// Shop Types (matches lut_ShopTypes in bank_0F.asm)
 enum class ShopType : uint8_t {
-    WEAPON = 1,
-    ARMOR = 2,
-    WHITE_MAGIC = 3,
-    BLACK_MAGIC = 4,
-    ITEM = 5,
-    CLINIC = 6,
-    INN = 7
+    WEAPON = 0,
+    ARMOR = 1,
+    WHITE_MAGIC = 2,
+    BLACK_MAGIC = 3,
+    CLINIC = 4,
+    INN = 5,
+    ITEM = 6,
+    CARAVAN = 7
 };
 
 // Shop Inventory (from 0E_8300_shopdata.bin)
@@ -128,6 +137,17 @@ struct MagicData {
     uint8_t palette = 0;
     uint8_t unused = 0;
     uint8_t battle_message_id = 0;
+};
+
+// Spell Materia: one purchased copy of a spell (US-4.1)
+// Each shop purchase creates one SpellCopy in the party inventory.
+// equipped_hero == 0xFF  => copy is unassigned (in the pool)
+// equipped_hero == 0..3  => assigned to that party member at [equipped_tier][equipped_slot]
+struct SpellCopy {
+    uint8_t spell_id      = 0xFF; // 0xFF = empty/unused inventory slot
+    uint8_t equipped_hero = 0xFF; // 0xFF = unassigned
+    uint8_t equipped_tier = 0xFF; // 0..7
+    uint8_t equipped_slot = 0xFF; // 0..2
 };
 
 // Enemy Data
@@ -193,8 +213,26 @@ struct PartyCharacter {
     CharacterStats stats;
     std::array<uint8_t, 4> weapons = {0xFF, 0xFF, 0xFF, 0xFF};
     std::array<uint8_t, 4> armors = {0xFF, 0xFF, 0xFF, 0xFF};
-    std::array<std::array<uint8_t, 3>, 8> spells;
+    std::array<bool, 4> weapon_equipped = {false, false, false, false};
+    std::array<bool, 4> armor_equipped = {false, false, false, false};
+    std::array<std::array<uint8_t, 3>, 8> spells = {{
+        {0xFF, 0xFF, 0xFF}, {0xFF, 0xFF, 0xFF}, {0xFF, 0xFF, 0xFF}, {0xFF, 0xFF, 0xFF},
+        {0xFF, 0xFF, 0xFF}, {0xFF, 0xFF, 0xFF}, {0xFF, 0xFF, 0xFF}, {0xFF, 0xFF, 0xFF}
+    }};
     uint8_t status_ailments = 0;
+
+    bool is_weapon_equipped(size_t slot) const {
+        return (slot < 4 && weapons[slot] != 0xFF && weapon_equipped[slot]);
+    }
+    bool is_armor_equipped(size_t slot) const {
+        return (slot < 4 && armors[slot] != 0xFF && armor_equipped[slot]);
+    }
+    void set_weapon_equipped(size_t slot, bool eq) {
+        if (slot < 4) weapon_equipped[slot] = eq;
+    }
+    void set_armor_equipped(size_t slot, bool eq) {
+        if (slot < 4) armor_equipped[slot] = eq;
+    }
 };
 
 // Consumable Items Inventory
@@ -205,6 +243,7 @@ struct Consumables {
     uint8_t tents = 0;        // Tent (+30 HP + Save on Overworld)
     uint8_t cabins = 0;       // Cabin (+60 HP + Save on Overworld)
     uint8_t houses = 0;       // House (+120 HP, MP Restore + Save on Overworld)
+    uint8_t mana_crystals = 0;// Rare Mana Crystal (+1 MP slot restore)
 };
 
 // Key Quest Items
@@ -349,19 +388,6 @@ enum class OrbType : uint8_t {
     FIRE = 1,
     WATER = 2,
     WIND = 3
-};
-
-// Input Keys for Menu & UI navigation
-enum class InputKey {
-    NONE,
-    UP,
-    DOWN,
-    LEFT,
-    RIGHT,
-    CONFIRM,
-    CANCEL,
-    START,
-    SELECT
 };
 
 } // namespace ff1

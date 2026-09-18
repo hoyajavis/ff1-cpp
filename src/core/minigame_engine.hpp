@@ -9,6 +9,12 @@ namespace ff1 {
 class MiniGameEngine {
 public:
     MiniGameEngine();
+    ~MiniGameEngine() = default;
+
+    MiniGameEngine(const MiniGameEngine&) = default;
+    MiniGameEngine& operator=(const MiniGameEngine&) = default;
+    MiniGameEngine(MiniGameEngine&&) noexcept = default;
+    MiniGameEngine& operator=(MiniGameEngine&&) noexcept = default;
 
     void start_game();
     bool move_tile(int tile_index);

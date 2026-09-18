@@ -25,9 +25,13 @@ static const std::array<uint8_t, 256> default_nes_rng = {{
 
 RNG::RNG() : table_(default_nes_rng) {}
 
+void RNG::load_table(std::span<const uint8_t, 256> table_256_bytes) {
+    std::copy_n(table_256_bytes.data(), 256, table_.begin());
+}
+
 void RNG::load_table(const uint8_t* table_256_bytes) {
     if (table_256_bytes) {
-        std::copy_n(table_256_bytes, 256, table_.begin());
+        load_table(std::span<const uint8_t, 256>(table_256_bytes, 256));
     }
 }
 
@@ -39,8 +43,9 @@ uint8_t RNG::next_byte() {
 int RNG::next_range(int min_val, int max_val) {
     if (min_val >= max_val) return min_val;
     uint8_t r = next_byte();
-    int span = (max_val - min_val) + 1;
-    return min_val + (r % span);
+    int64_t span = static_cast<int64_t>(max_val) - static_cast<int64_t>(min_val) + 1;
+    if (span <= 0) return min_val;
+    return min_val + static_cast<int>(r % span);
 }
 
 } // namespace ff1

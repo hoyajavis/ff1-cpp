@@ -60,9 +60,10 @@ std::string TextDecoder::decode_char(uint8_t code) {
     return std::string(1, map_single_char(code));
 }
 
-std::string TextDecoder::decode_string(const uint8_t* data, size_t length) {
+std::string TextDecoder::decode_string(std::span<const uint8_t> data) {
     std::string result;
-    for (size_t i = 0; i < length; ++i) {
+    result.reserve(data.size() * 2);
+    for (size_t i = 0; i < data.size(); ++i) {
         uint8_t code = data[i];
         if (code == 0x00) break;
         if (code == 0x05) {
@@ -76,8 +77,15 @@ std::string TextDecoder::decode_string(const uint8_t* data, size_t length) {
     return result;
 }
 
+std::string TextDecoder::decode_string(const uint8_t* data, size_t length) {
+    if (!data || length == 0) return {};
+    return decode_string(std::span<const uint8_t>(data, length));
+}
+
 std::string TextDecoder::decode_null_terminated(const uint8_t* data, size_t max_length) {
+    if (!data || max_length == 0) return {};
     std::string result;
+    result.reserve(max_length);
     for (size_t i = 0; i < max_length; ++i) {
         uint8_t code = data[i];
         if (code == 0x00) break;

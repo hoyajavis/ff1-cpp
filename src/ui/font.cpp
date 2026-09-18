@@ -4,8 +4,8 @@ namespace ff1 {
 
 // Simple embedded 8x8 font bit patterns for standard ASCII
 static const uint8_t font_8x8[128][8] = {
-    // 0-31 non-printable
-    {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
+    // 0: non-printable, 1: Magic Orb Glyph, 2-31: non-printable
+    {}, {0x3C, 0x66, 0xDB, 0xDB, 0xFC, 0x7E, 0x3C, 0x00}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
     {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
     // 32 ' '
     {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
@@ -90,13 +90,21 @@ static const uint8_t font_8x8[128][8] = {
     {0x00, 0x63, 0x63, 0x6B, 0x7F, 0x77, 0x63, 0x00},
     {0x00, 0x66, 0x66, 0x3C, 0x3C, 0x66, 0x66, 0x00},
     {0x00, 0x66, 0x66, 0x3C, 0x18, 0x18, 0x18, 0x00},
-    {0x00, 0x7E, 0x0C, 0x18, 0x30, 0x60, 0x7E, 0x00},
+    {0x00, 0x7E, 0x0C, 0x18, 0x30, 0x60, 0x7E, 0x00}, // 90 'Z'
+    // 91 '['
+    {0x00, 0x3C, 0x30, 0x30, 0x30, 0x30, 0x3C, 0x00},
+    // 92 '\'
+    {0x00, 0x60, 0x30, 0x18, 0x0C, 0x06, 0x03, 0x00},
+    // 93 ']'
+    {0x00, 0x3C, 0x0C, 0x0C, 0x0C, 0x0C, 0x3C, 0x00},
+    // 94 '^'
+    {0x00, 0x18, 0x3C, 0x66, 0x00, 0x00, 0x00, 0x00},
+    // 95 '_'
+    {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0x00}
     // 97-122 'a'-'z' (map to A-Z for simplicity)
 };
 
-void Font::draw_string(uint32_t* pixel_buffer, int pitch, int tile_x, int tile_y, const std::string& text, uint32_t color) {
-    if (!pixel_buffer) return;
-
+void Font::draw_string(PixelSurface& surface, int tile_x, int tile_y, const std::string& text, uint32_t color) {
     int cur_x = tile_x * 8;
     int cur_y = tile_y * 8;
 
@@ -108,7 +116,7 @@ void Font::draw_string(uint32_t* pixel_buffer, int pitch, int tile_x, int tile_y
         }
 
         uint8_t u = static_cast<uint8_t>(c);
-        if (u >= 'a' && u <= 'z') u = u - 'a' + 'A';
+        if (u >= 'a' && u <= 'z') u = static_cast<uint8_t>(u - 'a' + 'A');
         if (u >= 128) u = ' ';
 
         const uint8_t* glyph = font_8x8[u];
@@ -118,14 +126,52 @@ void Font::draw_string(uint32_t* pixel_buffer, int pitch, int tile_x, int tile_y
                 if (row & (0x80 >> b)) {
                     int px = cur_x + b;
                     int py = cur_y + r;
-                    if (px >= 0 && px < 256 && py >= 0 && py < 240) {
-                        pixel_buffer[py * pitch + px] = color;
-                    }
+                    surface.set_pixel(px, py, color);
                 }
             }
         }
         cur_x += 8;
     }
+}
+
+void Font::draw_string_px(PixelSurface& surface, int px, int py, const std::string& text, uint32_t color) {
+    int cur_x = px;
+    int cur_y = py;
+
+    for (char c : text) {
+        if (c == '\n') {
+            cur_x = px;
+            cur_y += 8;
+            continue;
+        }
+
+        uint8_t u = static_cast<uint8_t>(c);
+        if (u >= 'a' && u <= 'z') u = static_cast<uint8_t>(u - 'a' + 'A');
+        if (u >= 128) u = ' ';
+
+        const uint8_t* glyph = font_8x8[u];
+        for (int r = 0; r < 8; ++r) {
+            uint8_t row = glyph[r];
+            for (int b = 0; b < 8; ++b) {
+                if (row & (0x80 >> b)) {
+                    surface.set_pixel(cur_x + b, cur_y + r, color);
+                }
+            }
+        }
+        cur_x += 8;
+    }
+}
+
+void Font::draw_string(uint32_t* pixel_buffer, int pitch, int tile_x, int tile_y, const std::string& text, uint32_t color) {
+    if (!pixel_buffer || pitch <= 0) return;
+    PixelSurface surf(pixel_buffer, static_cast<size_t>(pitch * 240), pitch, 240);
+    draw_string(surf, tile_x, tile_y, text, color);
+}
+
+void Font::draw_string_px(uint32_t* pixel_buffer, int pitch, int px, int py, const std::string& text, uint32_t color) {
+    if (!pixel_buffer || pitch <= 0) return;
+    PixelSurface surf(pixel_buffer, static_cast<size_t>(pitch * 240), pitch, 240);
+    draw_string_px(surf, px, py, text, color);
 }
 
 } // namespace ff1

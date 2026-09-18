@@ -2,10 +2,13 @@
 #define BATTLE_ENGINE_HPP
 
 #include "data/game_types.hpp"
+#include "data/input_types.hpp"
 #include "data/data_loader.hpp"
 #include "engine/rng.hpp"
 #include "state/save_system.hpp"
-#include "core/intro_engine.hpp" // for InputKey
+#include "combat_formulas.hpp"
+#include "battle_turn_queue.hpp"
+#include "engine/qol_settings.hpp"
 #include <vector>
 #include <string>
 #include <array>
@@ -39,30 +42,9 @@ enum class HeroPose {
     STANDING,
     STEP_FORWARD,
     ATTACK_SWING,
-    CROUCH
-};
-
-enum class ActionType {
-    ATTACK,
-    MAGIC,
-    DRINK,
-    ITEM,
-    RUN
-};
-
-struct BattleAction {
-    ActionType type = ActionType::ATTACK;
-    size_t actor_index = 0;   // 0-3 for party, 4+ for monsters
-    bool is_party = true;
-    size_t target_index = 0;
-    uint8_t spell_or_item_id = 0;
-};
-
-struct TurnQueueEntry {
-    bool is_party = true;
-    size_t actor_idx = 0;
-    int initiative = 0;
-    BattleAction action;
+    CAST_SPELL,
+    CROUCH,
+    DEAD
 };
 
 struct ActiveMonster {
@@ -85,40 +67,77 @@ struct ActiveMonster {
     uint8_t attack_ailment = 0;
     uint8_t status_ailments = 0;
     bool alive = true;
+    bool fled = false;
     bool fast_buff = false;
     uint8_t absorb_buff = 0;
     uint8_t evade_buff = 0;
     uint8_t damage_buff = 0;
     uint8_t hit_buff = 0;
+    uint8_t slot_index = 0;
+    uint8_t graphic_index = 0;
+    uint8_t palette_index = 0;
+    uint8_t size_type = 0; // 0=Small (4x4), 1=Large (6x6), 2=Fiend (8x8), 3=Chaos (14x12)
+    int screen_x = 0;
+    int screen_y = 0;
+    uint8_t ai_mag_pos = 0;
+    uint8_t ai_atk_pos = 0;
 };
 
-struct LevelUpStatGains {
-    bool leveled_up = false;
-    uint8_t hero_idx = 0;
-    uint8_t new_level = 1;
-    uint16_t hp_gain = 0;
-    uint8_t str_gain = 0;
-    uint8_t agi_gain = 0;
-    uint8_t int_gain = 0;
-    uint8_t vit_gain = 0;
-    uint8_t luck_gain = 0;
-    std::vector<std::string> messages;
+struct BattleAnimationState {
+    bool active = false;
+    int timer = 0;              // Current animation tick
+    int max_timer = 24;         // Total ticks per action animation
+    ActionType action_type = ActionType::ATTACK;
+    bool is_party_actor = true;
+    size_t actor_idx = 0;
+    size_t target_idx = 0;
+    int damage = 0;
+    int hits = 1;
+    bool is_crit = false;
+    bool is_miss = false;
+    bool is_ineffective = false;
+    bool target_slain = false;
+    uint8_t spell_id = 0;
+    int screen_shake = 0;       // Horizontal pixel shake offset
+    bool defender_flash = false;// Defender sprite flashing
+    bool screen_flash = false;  // Magic screen flash active
+    uint8_t flash_color = 0x30; // NES color for screen flash
+};
+
+struct BattleItemEntry {
+    uint8_t item_id = 0; // 0=Heal, 1=Pure, 2=Soft, 100+w=Weapon, 200+a=Armor
+    std::string name;
+    std::string count_str;
+    uint8_t cast_spell_id = 0xFF;
 };
 
 class BattleEngine {
 public:
     BattleEngine(const DataLoader& loader, RNG& rng, bool enable_bug_fixes = true);
+    BattleEngine(const DataLoader& loader, RNG& rng, const QoLSettings* qol);
+    ~BattleEngine() = default;
 
-    void start_battle(GameSaveData& save_data, uint8_t formation_id);
+    BattleEngine(const BattleEngine&) = delete;
+    BattleEngine& operator=(const BattleEngine&) = delete;
+    BattleEngine(BattleEngine&&) = delete;
+    BattleEngine& operator=(BattleEngine&&) = delete;
+
+    void start_battle(GameSaveData& save_data, uint8_t formation_id, uint8_t last_ow_tile = 0x3D, MapType map_type = MapType::OVERWORLD);
 
     // Interactive Turn Input Dispatcher
     void handle_battle_input(InputKey key, GameSaveData& save_data, AudioEngine& audio);
     bool step_combat_turn(GameSaveData& save_data, AudioEngine& audio);
+    bool update_animation(GameSaveData& save_data, AudioEngine& audio);
+
+    // Authentic Target & Morale Helper Functions
+    size_t select_random_player_target(const GameSaveData& save_data);
+    bool check_enemy_morale_flee(size_t monster_idx, const GameSaveData& save_data);
 
     // State Accessors
     BattleState get_state() const { return state_; }
     void set_state(BattleState st) { state_ = st; }
     SurpriseType get_surprise() const { return surprise_; }
+    uint8_t get_backdrop_id() const { return backdrop_id_; }
     uint8_t get_active_hero() const { return active_hero_; }
     uint8_t get_command_cursor() const { return command_cursor_; }
     uint8_t get_target_cursor() const { return target_cursor_; }
@@ -126,6 +145,10 @@ public:
     uint8_t get_magic_slot_cursor() const { return magic_slot_cursor_; }
     uint8_t get_item_cursor() const { return item_cursor_; }
 
+    std::vector<BattleItemEntry> get_available_battle_items(size_t hero_idx, const GameSaveData& save_data) const;
+    bool is_targeting_party() const { return targeting_party_; }
+
+    const BattleAnimationState& get_animation_state() const { return anim_state_; }
     HeroPose get_hero_pose(size_t hero_idx, const GameSaveData& save_data) const;
     const LevelUpStatGains& get_current_level_up() const { return current_level_up_; }
     uint32_t get_reward_exp() const { return reward_exp_; }
@@ -147,12 +170,35 @@ public:
     void process_turn(const std::array<BattleAction, 4>& party_actions, GameSaveData& save_data);
 
     // Level-Up Stat Calculation
-    static LevelUpStatGains check_and_apply_level_up(PartyCharacter& hero, RNG& rng, uint8_t hero_idx = 0);
+    static LevelUpStatGains check_and_apply_level_up(PartyCharacter& hero, RNG& rng, uint8_t hero_idx = 0) {
+        return combat_formulas::check_and_apply_level_up(hero, rng, hero_idx);
+    }
+
+    // QoL Auto-Battle Repeat & Retargeting Helpers
+    bool repeat_last_round_actions(GameSaveData& save_data);
+    size_t find_first_living_monster() const;
+    bool has_last_round_actions() const { return has_last_round_actions_; }
+
+    void set_qol_settings(const QoLSettings* qol) { qol_settings_ = qol; }
+    const QoLSettings* get_qol_settings() const { return qol_settings_; }
+
+    bool is_bug_fix_enabled() const {
+        if (qol_settings_) return qol_settings_->fix_nes_spell_bugs;
+        return bug_fixes_enabled_;
+    }
+
+    float get_spatial_pan(float pan) const {
+        if (qol_settings_ && !qol_settings_->enable_spatial_stereo_audio) {
+            return 0.0f;
+        }
+        return pan;
+    }
 
 private:
     const DataLoader& loader_;
     RNG& rng_;
     bool bug_fixes_enabled_ = true;
+    const QoLSettings* qol_settings_ = nullptr;
 
     BattleState state_ = BattleState::HERO_COMMAND_SELECT;
     SurpriseType surprise_ = SurpriseType::NORMAL;
@@ -165,6 +211,7 @@ private:
     bool battle_over_ = false;
     bool victory_ = false;
     bool escaped_ = false;
+    uint8_t backdrop_id_ = 15;
 
     // Interactive input cursors
     uint8_t active_hero_ = 0;
@@ -175,9 +222,18 @@ private:
     uint8_t item_cursor_ = 0;       // 0..3
 
     std::array<BattleAction, 4> planned_party_actions_;
+    std::array<BattleAction, 4> last_round_actions_{};
+    bool has_last_round_actions_ = false;
+    ActionType pending_action_type_ = ActionType::ATTACK;
+    uint8_t pending_spell_id_ = 0;
+    bool targeting_party_ = false;
+
     std::vector<TurnQueueEntry> turn_queue_;
     size_t current_queue_idx_ = 0;
     bool chaos_cur4_used_ = false;
+    std::array<bool, 4> party_fast_buff_ = {false, false, false, false};
+    std::array<bool, 4> party_defend_buff_ = {false, false, false, false};
+    BattleAnimationState anim_state_;
 
     // Victory & Rewards
     uint32_t reward_exp_ = 0;
@@ -193,13 +249,20 @@ private:
     void build_initiative_queue(GameSaveData& save_data);
     void execute_queue_entry(const TurnQueueEntry& entry, GameSaveData& save_data, AudioEngine* audio = nullptr);
 
-    void execute_attack(size_t attacker_idx, bool attacker_is_party, size_t target_idx, GameSaveData& save_data);
-    void execute_magic(size_t caster_idx, bool caster_is_party, uint8_t spell_id, size_t target_idx, GameSaveData& save_data);
-    void execute_item_use(size_t actor_idx, uint8_t item_id, size_t target_idx, GameSaveData& save_data);
-    void execute_run(size_t actor_idx, GameSaveData& save_data);
+public:
+    void execute_attack(size_t attacker_idx, bool attacker_is_party, size_t target_idx, GameSaveData& save_data, AudioEngine* audio = nullptr);
+    void execute_magic(size_t caster_idx, bool caster_is_party, uint8_t spell_id, size_t target_idx, GameSaveData& save_data, AudioEngine* audio = nullptr, bool free_cast = false);
+    void execute_monster_skill(size_t monster_idx, uint8_t raw_skill_id, size_t target_idx, GameSaveData& save_data, AudioEngine* audio = nullptr);
+    void execute_item_use(size_t actor_idx, uint8_t item_id, size_t target_idx, GameSaveData& save_data, AudioEngine* audio = nullptr);
+    void execute_run(size_t actor_idx, GameSaveData& save_data, AudioEngine* audio = nullptr);
+    void execute_defend(size_t actor_idx, GameSaveData& save_data, AudioEngine* audio = nullptr);
 
-    void process_enemy_ai_turn(size_t monster_idx, GameSaveData& save_data);
-    void check_battle_end(GameSaveData& save_data);
+    uint8_t get_hero_elemental_resistances(const PartyCharacter& hero) const;
+    uint8_t get_hero_magic_defense(const PartyCharacter& hero) const;
+
+private:
+    void process_enemy_ai_turn(size_t monster_idx, GameSaveData& save_data, AudioEngine* audio = nullptr);
+    void check_battle_end(GameSaveData& save_data, AudioEngine* audio = nullptr);
     void distribute_rewards(GameSaveData& save_data);
     void prepare_level_ups(GameSaveData& save_data);
 };

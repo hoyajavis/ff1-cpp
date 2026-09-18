@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <array>
+#include <span>
 
 namespace ff1 {
 
@@ -11,6 +12,7 @@ public:
     RNG();
 
     // Initialize RNG state from file or table
+    void load_table(std::span<const uint8_t, 256> table_256_bytes);
     void load_table(const uint8_t* table_256_bytes);
 
     // Get current RNG pointer index (0-255)

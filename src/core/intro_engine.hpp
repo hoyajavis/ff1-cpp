@@ -3,6 +3,7 @@
 
 #include "data/game_types.hpp"
 #include "state/save_system.hpp"
+#include "engine/qol_settings.hpp"
 #include <array>
 #include <string>
 
@@ -11,6 +12,8 @@ namespace ff1 {
 enum class IntroState {
     INTRO_STORY,
     TITLE_SCREEN,
+    PRESET_SELECT,
+    CUSTOM_CONFIG,
     PARTY_CREATION_CLASS,
     PARTY_CREATION_NAME,
     COMPLETE
@@ -32,6 +35,12 @@ struct PartyCreationSlot {
 class IntroEngine {
 public:
     IntroEngine();
+    ~IntroEngine() = default;
+
+    IntroEngine(const IntroEngine&) = default;
+    IntroEngine& operator=(const IntroEngine&) = default;
+    IntroEngine(IntroEngine&&) noexcept = default;
+    IntroEngine& operator=(IntroEngine&&) noexcept = default;
 
     // State Accessors
     IntroState get_state() const { return state_; }
@@ -55,9 +64,19 @@ public:
     IntroAction handle_input(InputKey key, bool has_save_file);
     IntroAction type_char(char ch);
 
+    void set_qol_settings(QoLSettings* qol) { qol_settings_ = qol; }
+    const QoLSettings* get_qol_settings() const { return qol_settings_; }
+
+    uint8_t get_preset_cursor() const { return preset_cursor_; }
+    uint8_t get_custom_cursor() const { return custom_cursor_; }
+    ConfigTab get_custom_tab() const { return custom_tab_; }
+    void set_custom_tab(ConfigTab tab) { custom_tab_ = tab; }
+
     // Reset / Initialization
     void reset_to_title();
     void reset_party_creation();
+    void start_startup_wizard();
+    bool is_startup_wizard() const { return is_startup_wizard_; }
 
     // Finalize Party into GameSaveData
     GameSaveData finalize_party() const;
@@ -70,10 +89,17 @@ public:
 
 private:
     IntroState state_ = IntroState::TITLE_SCREEN;
+    QoLSettings* qol_settings_ = nullptr;
+    bool is_startup_wizard_ = false;
 
     // Title Screen State
     uint8_t title_cursor_ = 1; // 0: Continue, 1: New Game
     uint8_t respond_rate_ = 3; // 0..7 (displays 1..8, default 4)
+
+    // Preset & Custom Config State
+    uint8_t preset_cursor_ = 0; // 0: Modern, 1: Purist, 2: Fast-Forward, 3: Custom
+    ConfigTab custom_tab_ = ConfigTab::DISPLAY;
+    uint8_t custom_cursor_ = 0; // index within active tab + DONE at end
 
     // Party Creation State
     uint8_t active_slot_ = 0;  // 0..3

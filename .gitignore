@@ -1,4 +1,4 @@
-﻿# Build outputs
+# Build outputs
 build/
 bin/
 *.obj
@@ -14,3 +14,10 @@ bin/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Save files & tests
+*.sav
+
+# Distribution bundles
+dist/
+

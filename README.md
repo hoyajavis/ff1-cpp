@@ -16,23 +16,29 @@ A complete, modern **C++20** port of **Final Fantasy I (NES)** engineered from t
   - 128 Enemy Stat Entries (`0C_8520_enemydata.bin` & `0B_94E0_enemynames.bin`)
   - 128 Battle Formations (`0B_8400_battleformations.bin`)
   - 44 Enemy AI Decision Scripts (`0C_9020_aidata.bin`)
-  - 48 World Shop Inventories (`0E_8300_shopdata.bin`)
-  - 104 NPC Map Objects (`0E_95D5_objectdata.bin`)
+  - 48 World Shop Inventories (`0E_8300_shopdata.bin`) with authentic town door mappings and 50% sell pricing
+  - 208 NPC Map Objects (`0E_95D5_objectdata.bin`, `bank_00.dat` `$3400`, `lut_MapObjGfx`, `lut_MapObjCHR`)
   - 64 Decompressed Standard Maps ($64 \times 64$ tiles from `bank_04.dat`, `bank_05.dat`, `bank_06.dat`)
   - Full 256x256 Overworld Map stream (`bank_01.bin` / `bank_01_data.bin`)
   - TSA 16x16 macroblock tile definitions (`lut_SMTilesetTSA` at `$9000` in `bank_00.dat`)
   - Complete Overworld and Dungeon Teleport & Entrance/Exit Matrices
-  - DTE (Dual Tile Encoding) text compression tables (`lut_DTE1` / `lut_DTE2`)
+  - DTE (Dual Tile Encoding) text compression and dialogue pointer tables (`bank_0A.dat`)
+  - Authentic Game Flags table (`lut_InitGameFlags` at `$2F00` in `bank_00.dat`) and 208-entry talk jump table
 - **Full Visual Rendering Pipeline (256x240 & 16:9 Widescreen)**:
   - `CHRDecoder` decoding 16-byte 2-bit planar NES CHR tile graphics directly from ROM banks (`bank_02.dat` - `bank_09.dat`).
   - Dynamic Standard Map tileset switching across all 8 tilesets (Town, Castle, Cave/Dungeon, Temple/Fiend Lair, Volcano, Ice Cave, Floating Castle, Sea Shrine) and UI CHR.
   - Smooth palette shimmering for animated ocean waves, rivers, and coastlines.
-  - Directional 2-frame walk cycle animations for all 12 player classes, 104 NPC map objects, and vehicles (Ship, Canoe, Airship) with alpha transparency keying.
+  - Directional 2-frame walk cycle animations for all 12 player classes, 208 NPC map objects (30 unique NPC graphic sheets from `bank_02.dat`), and vehicles (Ship, Canoe, Airship) with alpha transparency keying.
 - **Complete World Exploration & Vehicle Mechanics**:
   - **Walking & Port Traversals**: 4-way movement, collision checks, damaging lava tiles, poison step damage, and teleport triggers.
+  - **Authentic NPC & Dialogue Subsystem**: 2x2 composite sprite assembly (`lut_2x2MapObj_*`), multi-page 4-line NES dialogue boxes with word wrapping and blinking advance indicators, dynamic object visibility via RAM `$6200` flags, 208-entry talk handler jump table, NPC turn-to-face player interaction, and wandering AI with collision avoidance.
   - **Ship Sailing & Port Docking**: Boarding at parked ship coordinates and docking exclusively at stone ports (`is_port_tile`).
   - **Canoe River Navigation**: Traversal through rivers, lakes, and streams.
   - **Global Airship Flight**: Raising the Airship in Ryukahn Desert using the `FLOATER` (Levistone), 2x movement speed in the air, global terrain bypass (oceans, mountains, forests), shadow projection, and flat grassland landing restrictions.
+  - **Dual-Mode World Map UX & Authentic 1987 Cartography**:
+    - **Full Cartography Map (`B + SELECT` or Menu `WORLD MAP`)**: Authentic NES Bank 09 presentation (`minimap_nt.nam`, `minimap_title.chr`, `minimap_decor.chr`, `minimap_sprite.chr`, `lut_MinimapBGPal`) featuring royal deep ocean blue canvas (`#001888`), 4-corner dragon crest medallions with 4-way mirroring, gothic *"FINAL FANTASY"* banner, 128x128 overworld continent map downsampled 2:1 with pulsing light beacons on towns/castles/dungeons, blinking player crosshair, vehicle markers (docked Ship & Airship), and real-time telemetry (coordinates, lit elemental orbs, controls).
+    - **Quick HUD Mini-Map (`N` / Controller Back tap)**: Non-intrusive 64x64 transparent radar overlay in the top-right corner (in standard 4:3 or 16:9 widescreen) for real-time field navigation without pausing gameplay.
+    - **Title Screen Logo Synergy**: Crowned rows 1–5 of the Title Screen with the authentic gothic *"FINAL FANTASY"* banner logo.
 - **Interactive Battle Engine & Sequential Combat Narrative**:
   - **Step-Forward Command Frame**: Active hero steps forward ($16\text{ px}$ left) with `[FIGHT | MAGIC | DRINK | ITEM | RUN]` and sub-menus.
   - **Dynamic Initiative Resolution**: $\text{Initiative} = \text{AGL} - \text{Rand}[0, 50]$, sorting party actions and monster turns into a priority queue.
@@ -71,40 +77,65 @@ A complete, modern **C++20** port of **Final Fantasy I (NES)** engineered from t
 ## 📁 Project Architecture
 
 ```
-ff1_cpp/
-├── CMakeLists.txt                 # C++20 build configuration & SDL2 FetchContent setup
+ff1-cpp/
+├── CMakeLists.txt                 # Modern C++20 CMake build configuration & SDL2 FetchContent setup
 ├── README.md                      # Comprehensive project documentation
 ├── ROADMAP.md                     # Phased completion roadmap & technical specifications
+├── CODE_REVIEW.md                 # Senior C++ architecture review & refactoring roadmap
+├── lessons.md                     # In-depth technical reference & disassembly lessons learned
 ├── src/
 │   ├── main.cpp                   # Main game entry point & 60 FPS event loop
 │   ├── data/
+│   │   ├── nes_constants.hpp      # Centralized ROM bank offsets, map dimensions, formulas & screen constants
+│   │   ├── input_types.hpp        # Decoupled InputKey and Direction movement enums
 │   │   ├── game_types.hpp         # C++ structs (Party, Character, Weapon, Armor, Spell, Enemy, Formation, EnemyAIData, ShopInventory)
+│   │   ├── game_data_utils.hpp/.cpp# Centralized name tables, EXP curves & class lookups
+│   │   ├── asset_resolver.hpp/.cpp# Unified asset search path resolver & binary file loader
 │   │   ├── map_types.hpp          # TSA tiles, Standard Map structures, Teleport & NPC spawn types
 │   │   ├── data_loader.hpp / .cpp # Disassembly binary asset parser & 64 standard map decompressor
 │   │   ├── map_loader.hpp / .cpp  # Standard map, overworld, NPC object & teleport loader
-│   │   └── text_decoder.hpp / .cpp# NES DTE text decoder
+│   │   └── text_decoder.hpp / .cpp# NES DTE text decoder with std::span bounds safety
 │   ├── engine/
-│   │   ├── system.hpp / .cpp      # SDL2 windowing, texture updating & input dispatch
-│   │   ├── renderer.hpp / .cpp    # 256x240/16:9 PPU tile map, sprite & UI rasterizer
-│   │   ├── audio_engine.hpp / .cpp# Music tracks and SFX trigger engine
-│   │   ├── mod_loader.hpp / .cpp  # HD PNG graphics & WAV/OGG audio override scanner
-│   │   ├── chr_decoder.hpp / .cpp # NES 2-bit CHR tile graphics decoder & NES RGB palette
-│   │   └── rng.hpp / .cpp         # NES 256-byte lookup RNG sequence ($F100/$FCF1)
+│   │   ├── system.hpp / .cpp      # RAII SDL2 hardware wrapper (unique_ptr deleters, Rule of Five)
+│   │   ├── input_manager.hpp/.cpp # Centralized keyboard edge-detection, debouncing & key mapping
+│   │   ├── frame_timer.hpp/.cpp   # Microsecond-accurate steady_clock frame accumulator (60.0988 Hz)
+│   │   ├── renderer.hpp / .cpp    # Unified facade rasterizer delegating to presentation modules
+│   │   ├── ui_renderer.hpp / .cpp # Primitive drawing, dialogue boxes & font windows
+│   │   ├── map_renderer.hpp / .cpp# Overworld & standard map tiles, player/vehicle & NPC sprites
+│   │   ├── battle_renderer.hpp/.cpp# Backdrops, Small/Large/Fiend/Chaos monsters, spells & battle HUD
+│   │   ├── menu_renderer.hpp/.cpp # Field menus, shop UI, equipment, magic matrix, world minimap
+│   │   ├── intro_renderer.hpp/.cpp# Title screen, intro crawl, 2x2 party creation & virtual keyboard
+│   │   ├── cutscene_renderer.hpp/.cpp# Opening bridge, airship rising, 15-puzzle, ending credits
+│   │   ├── audio_engine.hpp / .cpp# Music tracks and SFX trigger engine (Rule of Five)
+│   │   ├── mod_loader.hpp / .cpp  # HD PNG graphics & audio override scanner with in-memory cache
+│   │   ├── chr_decoder.hpp / .cpp # NES 2-bit CHR tile graphics decoder with std::span enforcement & RGB palette
+│   │   └── rng.hpp / .cpp         # NES 256-byte lookup RNG sequence ($F100/$FCF1) with span safety
 │   ├── state/
 │   │   ├── game_state.hpp         # Game RAM/SRAM state representation
-│   │   └── save_system.hpp / .cpp # 8KB SRAM save slot file persistence
+│   │   └── save_system.hpp / .cpp # Portable little-endian binary stream save system (v1)
 │   ├── core/
-│   │   ├── battle_engine.hpp / .cpp# Turn-based combat system, 64 Spells, AI scripts, math formulas, rewards
-│   │   ├── map_engine.hpp / .cpp  # Overworld/dungeon map movement, tile properties, NPCs, chests, teleports, event triggers
-│   │   ├── menu_engine.hpp / .cpp # Status, Equipment, Magic, Item, Lineup, Shop transactions & Class Promotions
+│   │   ├── game_app.hpp / .cpp    # Application shell, scene state machine & engine coordinator
+│   │   ├── combat_formulas.hpp/.cpp# Pure combat math, physical/magic hit/damage calculations & level-ups
+│   │   ├── battle_ai.hpp / .cpp   # Enemy AI decision scripts, special skills, morale checks & Chaos CUR4
+│   │   ├── battle_turn_queue.hpp/.cpp# Dynamic initiative generation, priority queue sorting & turn iteration
+│   │   ├── battle_engine.hpp / .cpp# Focused combat controller, player command entry, animation coordinator & HUD
+│   │   ├── map_engine.hpp / .cpp  # Focused map grid manager, vehicle collision, hazard damage & NPC wandering
+│   │   ├── quest_engine.hpp / .cpp# 208-entry jump table, 41 TalkHandlers, boss events & chest looting
+│   │   ├── teleport_resolver.hpp/.cpp# ROM overworld entrances, dungeon stairs, door transitions & warp stacks
+│   │   ├── dialogue_engine.hpp/.cpp# 4-line 26-char word wrapping & dialogue box page advancement
+│   │   ├── equipment_manager.hpp/.cpp# Equipment equipping, trading, dropping & stat recalculations
+│   │   ├── shop_engine.hpp / .cpp # Shop modal state machine (Buy/Sell/Inn/Clinic/Caravan) & pricing
+│   │   ├── camping_system.hpp / .cpp# Consumables (Potions, Pure), Tents/Cabins/Houses & field magic
+│   │   ├── menu_engine.hpp / .cpp # Focused menu state controller, cursors, lineup swaps & class promotions
 │   │   ├── intro_engine.hpp / .cpp# Opening story, Title Screen, 2x2 Party Creation & Virtual Keyboard engine
 │   │   ├── cutscene_engine.hpp / .cpp# Opening Bridge, Airship Rising & Ending Credits sequence player
 │   │   └── minigame_engine.hpp / .cpp# 15-Puzzle Ship mini-game board & rewards
 │   └── ui/
+│       ├── pixel_surface.hpp      # Lightweight non-owning 2D raster surface view (std::span<uint32_t>)
 │       ├── window_box.hpp / .cpp  # Classic NES border box window renderer
 │       └── font.hpp / .cpp        # 8x8 font character drawing
 └── tests/
-    └── test_loader.cpp            # Comprehensive 56-test automated verification suite
+    └── test_loader.cpp            # Comprehensive 56-test automated verification suite (CTest integrated)
 ```
 
 ---
@@ -141,10 +172,13 @@ ff1_cpp/
 | Key | Action | Context |
 | :--- | :--- | :--- |
 | **Arrow Keys / WASD** | Walk Player / Navigate Menus & Combat Cursors | Field / Menus / Combat |
-| **SPACE / RETURN / Z** | Confirm / Talk / Loot Chest / Select Spell / Attack | General / Menus / Combat |
+| **SPACE / RETURN / Z** | Confirm / Talk / Loot Chest / Advance Multi-Page Dialogue / Attack | General / Menus / Combat |
 | **BACKSPACE / ESC / X** | Cancel / Backtrack Party Member / Exit Sub-Menu | Menus / Combat |
 | **L** | Land Airship (Flat Grasslands Only) | Aboard Airship on Overworld |
-| **M / TAB** | Toggle Field Menu (Items, Equipment, Magic, Status) | Overworld & Towns |
+| **M / TAB** | Toggle Field Menu (Items, Equipment, Magic, Status, Config, Save) | Overworld & Towns |
+| **N / Gamepad Back** | Toggle Quick HUD Mini-Map Overlay | Overworld & Dungeons |
+| **B + SELECT / Space** | Authentic NES Full Cartography World Map | Overworld Field |
+| **F5** | Quicksave (Suspend bookmark in Modern mode) | Field (Overworld & Dungeons) |
 | **P** | Trigger Secret 15-Puzzle Mini-Game | Aboard Ship |
 | **B** | Trigger Area Monster Battle Simulation | Overworld & Dungeons |
 | **C** | Trigger Opening Conelia Bridge Cutscene | Field |
@@ -202,17 +236,35 @@ Coding/
    cmake --build build --config Release
    ```
 
-### Running Executables
+### Running Executables & Tests
 
 - **Launch the Game Engine**:
   ```cmd
   .\build\ff1_cpp.exe
   ```
 
-- **Run Automated Verification Tests (56 Tests)**:
+- **Run Automated Verification Tests**:
   ```cmd
   .\build\test_loader.exe
+  .\build\test_world_map_cartography.exe
   ```
+
+- **Run Full CTest Suite (All 35 Test Suites, 100% Pass)**:
+  ```cmd
+  ctest --test-dir build --output-on-failure
+  ```
+
+---
+
+## 📚 Technical Documentation
+
+Comprehensive architecture guides, engineering roadmaps, and feature specifications are maintained in the [`docs/`](docs/README.md) hub:
+- **[Master Project Roadmap](docs/ROADMAP.md)**: Authentic port parity milestones, v2.0 modernization epics, and Gantt timeline.
+- **[Quality-of-Life Specification](docs/QOL_SPECIFICATION.md)**: Modernization PRD (`SPEC-FF1-QOL-2026`), presets, and `QoLSettings` schema.
+- **[Spell System Reference](docs/SPELLS_REFERENCE.md)**: Complete 64-spell encyclopedia, shop tiers, and in-combat relic invocations.
+- **[Sound Effects Reference](docs/SFX_REFERENCE.md)**: APU sound effects disassembly cross-reference.
+- **[Architecture & Lessons Learned](docs/ARCHITECTURE_LESSONS.md)**: Memory ownership, decoupled engine patterns, and debugging checklists.
+- **[Player Controls Manual](CONTROLS.md)**: Dedicated keyboard and gamepad reference.
 
 ---
 
@@ -221,4 +273,5 @@ Coding/
 - **Engine Source Code**: Licensed under the [MIT License](LICENSE).
 - **Reference Disassembly**: [Disch (2015) Final Fantasy NES Disassembly](https://github.com/Entroper/FF1Disassembly).
 - **Original Game & Assets**: Final Fantasy (NES) © Square Enix Co., Ltd. This project is an educational, non-commercial fan port for research, archival, and preservation purposes.
+
 

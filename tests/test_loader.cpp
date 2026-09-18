@@ -1,3 +1,4 @@
+#define SDL_MAIN_HANDLED
 #include "data/data_loader.hpp"
 #include "data/map_loader.hpp"
 #include "data/text_decoder.hpp"
@@ -14,7 +15,9 @@
 #include <iostream>
 #include <cassert>
 
-int main() {
+int main(int argc, char* argv[]) {
+    (void)argc;
+    (void)argv;
     std::cout << "==========================================" << std::endl;
     std::cout << "FF1 NES C++ Port - Comprehensive Verification" << std::endl;
     std::cout << "==========================================" << std::endl;
@@ -25,7 +28,7 @@ int main() {
     if (!loaded) {
         ff1::DataLoader loader2("../FinalFantasyDisassembly_v1_0/Final Fantasy Disassembly/bin");
         loaded = loader2.load_all();
-        if (loaded) loader = loader2;
+        if (loaded) loader = std::move(loader2);
     }
     std::cout << "[Test 1] DataLoader status: " << (loaded ? "SUCCESS" : "FAILED") << std::endl;
     assert(loaded && "DataLoader failed to load NES binary assets!");
@@ -260,10 +263,10 @@ int main() {
     assert(map_engine.get_map_type() == ff1::MapType::OVERWORLD);
     assert(map_engine.get_width() == 256 && map_engine.get_height() == 256);
 
-    // Transition to Conelia Town (Map 2)
-    map_engine.load_map(2, ff1::MapType::STANDARD_MAP);
+    // Transition to Conelia Town (Map 0)
+    map_engine.load_map(0, ff1::MapType::STANDARD_MAP);
     assert(map_engine.get_map_type() == ff1::MapType::STANDARD_MAP);
-    assert(map_engine.get_current_map_id() == 2);
+    assert(map_engine.get_current_map_id() == 0);
     assert(map_engine.get_width() == 64 && map_engine.get_height() == 64);
     assert(map_engine.get_map_name() == "Conelia Town");
 
@@ -280,14 +283,14 @@ int main() {
     }
     assert(has_non_zero_tiles && "Conelia Town must have decompressed authentic tiles!");
 
-    // Transition to Temple of Fiends (Map 10)
-    map_engine.load_map(10, ff1::MapType::STANDARD_MAP);
-    assert(map_engine.get_current_map_id() == 10);
+    // Transition to Temple of Fiends (Map 12)
+    map_engine.load_map(12, ff1::MapType::STANDARD_MAP);
+    assert(map_engine.get_current_map_id() == 12);
     assert(map_engine.get_map_name() == "Temple of Fiends 1F");
     assert(map_engine.get_width() == 64 && map_engine.get_height() == 64);
 
-    std::cout << "[Test 25] Standard Map Engine & Authentic Decompression: SUCCESS | Map 2="
-              << "Conelia Town (64x64), Map 10=Temple of Fiends 1F (64x64)" << std::endl;
+    std::cout << "[Test 25] Standard Map Engine & Authentic Decompression: SUCCESS | Map 0="
+              << "Conelia Town (64x64), Map 12=Temple of Fiends 1F (64x64)" << std::endl;
 
     // Test 26: Field Menu State Machine & Sub-Screens
     ff1::MenuEngine field_menu(loader);
@@ -539,14 +542,14 @@ int main() {
 
     // Test 36: Complete Story Quest Chain & Event State Machines
     // 1. Rescuing Princess Sarah
-    map_engine.load_map(10, ff1::MapType::STANDARD_MAP); // ToF 1F
+    map_engine.load_map(12, ff1::MapType::STANDARD_MAP); // ToF 1F
     save_data.player_x = 16; save_data.player_y = 16;
     int q_shop = -1, q_battle = -1;
     std::string q_msg;
     // Talk to Sarah at (16, 15)
     map_engine.check_interaction(save_data, q_msg, q_shop, q_battle);
     assert(save_data.key_items_and_flags[ff1::QuestFlag::SARAH_RESCUED] == 1);
-    assert(save_data.cur_map == 1); // Returned to Conelia Castle
+    assert(save_data.cur_map == 9); // Returned to Conelia Castle 2F
 
     // 2. King of Conelia builds Northern Bridge
     save_data.player_x = 16; save_data.player_y = 8;
@@ -560,7 +563,7 @@ int main() {
 
     // 4. Astos Quest Sequence (Crown -> Astos Battle -> Crystal Eye -> Matoya Herb -> Elf Prince Mystic Key)
     save_data.key_items_and_flags[static_cast<size_t>(ff1::KeyItem::CROWN)] = 1;
-    map_engine.load_map(24, ff1::MapType::STANDARD_MAP); // Western Keep
+    map_engine.load_map(11, ff1::MapType::STANDARD_MAP); // Western Keep
     save_data.player_x = 16; save_data.player_y = 13;
     map_engine.check_interaction(save_data, q_msg, q_shop, q_battle);
     assert(q_battle == 0x7D); // Astos Boss Battle
@@ -570,7 +573,7 @@ int main() {
     save_data.key_items_and_flags[static_cast<size_t>(ff1::KeyItem::CRYSTAL)] = 1;
 
     // Matoya trades Crystal Eye for Jolt Tonic Herb
-    map_engine.load_map(18, ff1::MapType::STANDARD_MAP); // Matoya's Cave
+    map_engine.load_map(20, ff1::MapType::STANDARD_MAP); // Matoya's Cave
     save_data.player_x = 16; save_data.player_y = 13;
     map_engine.check_interaction(save_data, q_msg, q_shop, q_battle);
     assert(save_data.key_items_and_flags[static_cast<size_t>(ff1::KeyItem::CRYSTAL)] == 0);
@@ -578,7 +581,7 @@ int main() {
     assert(save_data.key_items_and_flags[ff1::QuestFlag::MATOYA_HERB_TRADED] == 1);
 
     // Elf Prince awakens -> Mystic Key
-    map_engine.load_map(5, ff1::MapType::STANDARD_MAP); // Elfland Castle
+    map_engine.load_map(10, ff1::MapType::STANDARD_MAP); // Castle Elfland
     save_data.player_x = 16; save_data.player_y = 13;
     map_engine.check_interaction(save_data, q_msg, q_shop, q_battle);
     assert(save_data.key_items_and_flags[static_cast<size_t>(ff1::KeyItem::HERB)] == 0);
@@ -587,13 +590,13 @@ int main() {
 
     // 5. Earth Cave & Sarda Quest (TNT Canal -> Earth Rod -> Plate Shattered -> Lich Defeated -> Earth Orb Lit)
     save_data.key_items_and_flags[static_cast<size_t>(ff1::KeyItem::TNT)] = 1;
-    map_engine.load_map(17, ff1::MapType::STANDARD_MAP); // Dwarven Cave
+    map_engine.load_map(19, ff1::MapType::STANDARD_MAP); // Dwarven Cave
     save_data.player_x = 12; save_data.player_y = 15;
     map_engine.check_interaction(save_data, q_msg, q_shop, q_battle);
     assert(save_data.key_items_and_flags[ff1::QuestFlag::CANAL_DEMOLISHED] == 1);
 
     // Sarda gives Earth Rod
-    map_engine.load_map(19, ff1::MapType::STANDARD_MAP); // Sarda's Cave
+    map_engine.load_map(21, ff1::MapType::STANDARD_MAP); // Sarda's Cave
     save_data.player_x = 16; save_data.player_y = 17;
     map_engine.check_interaction(save_data, q_msg, q_shop, q_battle);
     assert(save_data.key_items_and_flags[static_cast<size_t>(ff1::KeyItem::ROD)] == 1);
@@ -863,7 +866,7 @@ int main() {
     std::cout << "[Test 47] Mt. Gurgu, Fire Fiend Kary & Fire Orb Restoration: SUCCESS" << std::endl;
 
     // Test 48: Gaia Fairy Oxyale, Sunken Shrine & Water Fiend Kraken Restoration
-    map_engine.load_map(8, ff1::MapType::STANDARD_MAP); // Gaia Town
+    map_engine.load_map(5, ff1::MapType::STANDARD_MAP); // Gaia Town
     save_data.key_items_and_flags[static_cast<size_t>(ff1::KeyItem::BOTTLE)] = 1;
     save_data.player_x = 20; save_data.player_y = 11;
     map_engine.move_player(ff1::Direction::UP, save_data, q_msg, q_battle);
@@ -871,7 +874,7 @@ int main() {
     assert(save_data.key_items_and_flags[static_cast<size_t>(ff1::KeyItem::OXYALE)] == 1);
     assert(save_data.key_items_and_flags[ff1::QuestFlag::FAIRY_RELEASED] == 1);
 
-    map_engine.load_map(48, ff1::MapType::STANDARD_MAP); // Sunken Shrine 5F
+    map_engine.load_map(51, ff1::MapType::STANDARD_MAP); // Sunken Shrine 5F
     save_data.player_x = 16; save_data.player_y = 16;
     map_engine.check_event_trigger(save_data, q_msg, q_battle);
     assert(q_battle == 0x72); // Kraken Boss
@@ -885,7 +888,7 @@ int main() {
     std::cout << "[Test 48] Sunken Shrine, Water Fiend Kraken & Water Orb Restoration: SUCCESS" << std::endl;
 
     // Test 49: Mirage Tower / Flying Fortress, Wind Fiend Tiamat & Wind Orb Restoration
-    map_engine.load_map(55, ff1::MapType::STANDARD_MAP); // Flying Fortress 5F
+    map_engine.load_map(45, ff1::MapType::STANDARD_MAP); // Flying Fortress 5F
     save_data.player_x = 16; save_data.player_y = 16;
     map_engine.check_event_trigger(save_data, q_msg, q_battle);
     assert(q_battle == 0x73); // Tiamat Boss
@@ -919,26 +922,26 @@ int main() {
     std::cout << "[Test 50] 4-Orb Confluence & Airship Save State Persistence: SUCCESS" << std::endl;
 
     // Test 51: 4-Orb Resonance, Lute Unsealing & 2000-Year Time Warp into ToF Past
-    map_engine.load_map(10, ff1::MapType::STANDARD_MAP); // Temple of Fiends 1F
-    save_data.cur_map = 10;
+    map_engine.load_map(12, ff1::MapType::STANDARD_MAP); // Temple of Fiends 1F
+    save_data.cur_map = 12;
     save_data.key_items_and_flags[static_cast<size_t>(ff1::KeyItem::LUTE)] = 1;
     save_data.key_items_and_flags[ff1::QuestFlag::FOUR_ORBS_LIT] = 1;
     save_data.player_x = 16; save_data.player_y = 14;
 
     map_engine.check_event_trigger(save_data, q_msg, q_battle);
     assert(save_data.key_items_and_flags[ff1::QuestFlag::TIME_WARP_UNSEALED] == 1);
-    assert(save_data.cur_map == 56); // ToF Past 1F
+    assert(save_data.cur_map == 52); // ToF Past 1F
     assert(save_data.player_x == 16 && save_data.player_y == 16);
     std::cout << "[Test 51] 4-Orb Resonance, Lute Unsealing & 2000-Year Time Warp: SUCCESS" << std::endl;
 
     // Test 52: ToF Past Earth & Fire Domains (Lich 2 & Kary 2 Rematches)
-    map_engine.load_map(56, ff1::MapType::STANDARD_MAP); // ToF Past 1F
+    map_engine.load_map(52, ff1::MapType::STANDARD_MAP); // ToF Past 1F
     save_data.player_x = 16; save_data.player_y = 16;
     map_engine.check_event_trigger(save_data, q_msg, q_battle);
     assert(q_battle == 0x74); // Lich 2 / Phantom
     save_data.key_items_and_flags[ff1::QuestFlag::LICH2_DEFEATED] = 1;
 
-    map_engine.load_map(57, ff1::MapType::STANDARD_MAP); // ToF Past 2F
+    map_engine.load_map(53, ff1::MapType::STANDARD_MAP); // ToF Past 2F
     save_data.player_x = 16; save_data.player_y = 16;
     map_engine.check_event_trigger(save_data, q_msg, q_battle);
     assert(q_battle == 0x75); // Kary 2
@@ -946,13 +949,13 @@ int main() {
     std::cout << "[Test 52] ToF Past Earth & Fire Domains (Lich 2 & Kary 2 Rematches): SUCCESS" << std::endl;
 
     // Test 53: ToF Past Water & Wind Domains (Kraken 2 & Tiamat 2 Rematches)
-    map_engine.load_map(58, ff1::MapType::STANDARD_MAP); // ToF Past 3F
+    map_engine.load_map(54, ff1::MapType::STANDARD_MAP); // ToF Past 3F
     save_data.player_x = 16; save_data.player_y = 16;
     map_engine.check_event_trigger(save_data, q_msg, q_battle);
     assert(q_battle == 0x76); // Kraken 2
     save_data.key_items_and_flags[ff1::QuestFlag::KRAKEN2_DEFEATED] = 1;
 
-    map_engine.load_map(59, ff1::MapType::STANDARD_MAP); // ToF Past 4F
+    map_engine.load_map(55, ff1::MapType::STANDARD_MAP); // ToF Past 4F
     save_data.player_x = 16; save_data.player_y = 16;
     map_engine.check_event_trigger(save_data, q_msg, q_battle);
     assert(q_battle == 0x77); // Tiamat 2
@@ -960,7 +963,7 @@ int main() {
     std::cout << "[Test 53] ToF Past Water & Wind Domains (Kraken 2 & Tiamat 2 Rematches): SUCCESS" << std::endl;
 
     // Test 54: Masamune Sword Acquisition in Chaos Sanctum
-    map_engine.load_map(60, ff1::MapType::STANDARD_MAP); // Sanctum of Chaos
+    map_engine.load_map(59, ff1::MapType::STANDARD_MAP); // Chaos Chamber
     save_data.player_x = 8; save_data.player_y = 9;
     map_engine.move_player(ff1::Direction::UP, save_data, q_msg, q_battle);
     map_engine.check_interaction(save_data, q_msg, q_shop, q_battle);

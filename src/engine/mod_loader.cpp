@@ -10,18 +10,25 @@ bool ModLoader::scan_mod_directory() {
     active_mods_count_ = 0;
     has_hd_textures_ = false;
     has_custom_audio_ = false;
+    texture_overrides_.clear();
+    audio_overrides_.clear();
 
     try {
         if (std::filesystem::exists(mods_dir_) && std::filesystem::is_directory(mods_dir_)) {
             for (const auto& entry : std::filesystem::recursive_directory_iterator(mods_dir_)) {
                 if (entry.is_regular_file()) {
-                    auto ext = entry.path().extension().string();
+                    auto path = entry.path();
+                    auto ext = path.extension().string();
+                    auto stem = path.stem().string();
+
                     if (ext == ".png") {
                         has_hd_textures_ = true;
                         active_mods_count_++;
+                        texture_overrides_[stem] = path.string();
                     } else if (ext == ".wav" || ext == ".ogg") {
                         has_custom_audio_ = true;
                         active_mods_count_++;
+                        audio_overrides_[stem] = path.string();
                     }
                 }
             }
@@ -35,23 +42,13 @@ bool ModLoader::scan_mod_directory() {
 }
 
 std::string ModLoader::get_texture_override_path(const std::string& texture_name) const {
-    std::string candidate = mods_dir_ + "/textures/" + texture_name + ".png";
-    if (std::filesystem::exists(candidate)) {
-        return candidate;
-    }
-    return "";
+    auto it = texture_overrides_.find(texture_name);
+    return (it != texture_overrides_.end()) ? it->second : "";
 }
 
 std::string ModLoader::get_audio_override_path(const std::string& track_name) const {
-    std::string candidate_wav = mods_dir_ + "/audio/" + track_name + ".wav";
-    if (std::filesystem::exists(candidate_wav)) {
-        return candidate_wav;
-    }
-    std::string candidate_ogg = mods_dir_ + "/audio/" + track_name + ".ogg";
-    if (std::filesystem::exists(candidate_ogg)) {
-        return candidate_ogg;
-    }
-    return "";
+    auto it = audio_overrides_.find(track_name);
+    return (it != audio_overrides_.end()) ? it->second : "";
 }
 
 } // namespace ff1

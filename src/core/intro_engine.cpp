@@ -1,4 +1,5 @@
 #include "intro_engine.hpp"
+#include "data/game_data_utils.hpp"
 
 namespace ff1 {
 
@@ -11,15 +12,6 @@ static const char lut_NameInputGrid[7][10] = {
     {'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'},
     {'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't'},
     {'u', 'v', 'w', 'x', 'y', 'z', '-', '\'', '!', '?'}
-};
-
-static const char* lut_ClassNames[6] = {
-    "FIGHTER",
-    "THIEF",
-    "Bl.BELT",
-    "RedMAGE",
-    "Wh.MAGE",
-    "Bl.MAGE"
 };
 
 static const ClassType lut_ClassTypes[6] = {
@@ -39,8 +31,15 @@ IntroEngine::IntroEngine() {
 
 void IntroEngine::reset_to_title() {
     state_ = IntroState::TITLE_SCREEN;
+    is_startup_wizard_ = false;
     title_cursor_ = 1; // Default to NEW GAME
     reset_party_creation();
+}
+
+void IntroEngine::start_startup_wizard() {
+    is_startup_wizard_ = true;
+    state_ = IntroState::PRESET_SELECT;
+    preset_cursor_ = 0;
 }
 
 void IntroEngine::reset_party_creation() {
@@ -55,9 +54,9 @@ void IntroEngine::reset_party_creation() {
 }
 
 const PartyCreationSlot& IntroEngine::get_slot(size_t index) const {
-    static PartyCreationSlot dummy;
+    static const PartyCreationSlot s_empty_slot{};
     if (index < slots_.size()) return slots_[index];
-    return dummy;
+    return s_empty_slot;
 }
 
 char IntroEngine::get_kb_char_at(uint8_t x, uint8_t y) const {
@@ -68,8 +67,7 @@ char IntroEngine::get_kb_char_at(uint8_t x, uint8_t y) const {
 }
 
 const char* IntroEngine::get_class_name(uint8_t class_id) {
-    if (class_id < 6) return lut_ClassNames[class_id];
-    return "UNKNOWN";
+    return data_utils::get_class_name(class_id);
 }
 
 ClassType IntroEngine::get_class_type(uint8_t class_id) {
@@ -106,10 +104,198 @@ IntroAction IntroEngine::handle_input(InputKey key, bool has_save_file) {
                         action = IntroAction::CONTINUE_GAME;
                     }
                 } else { // NEW GAME
-                    state_ = IntroState::PARTY_CREATION_CLASS;
-                    reset_party_creation();
+                    state_ = IntroState::PRESET_SELECT;
+                    preset_cursor_ = 0;
                     action = IntroAction::SOUND_SEL;
                 }
+            }
+            break;
+        }
+
+        case IntroState::PRESET_SELECT: {
+            if (key == InputKey::UP) {
+                preset_cursor_ = (preset_cursor_ + 3) % 4;
+                action = IntroAction::SOUND_MOVE;
+            } else if (key == InputKey::DOWN) {
+                preset_cursor_ = (preset_cursor_ + 1) % 4;
+                action = IntroAction::SOUND_MOVE;
+            } else if (key == InputKey::CONFIRM || key == InputKey::START) {
+                if (preset_cursor_ == 0) { // MODERN ENHANCED
+                    if (qol_settings_) {
+                        qol_settings_->apply_preset(GameplayPreset::MODERN_ENHANCED);
+                        if (is_startup_wizard_) qol_settings_->startup_wizard_completed = true;
+                    }
+                    if (is_startup_wizard_) {
+                        is_startup_wizard_ = false;
+                        state_ = IntroState::TITLE_SCREEN;
+                    } else {
+                        state_ = IntroState::PARTY_CREATION_CLASS;
+                        reset_party_creation();
+                    }
+                    action = IntroAction::SOUND_SEL;
+                } else if (preset_cursor_ == 1) { // PURIST 1987 NES
+                    if (qol_settings_) {
+                        qol_settings_->apply_preset(GameplayPreset::PURIST_1987);
+                        if (is_startup_wizard_) qol_settings_->startup_wizard_completed = true;
+                    }
+                    if (is_startup_wizard_) {
+                        is_startup_wizard_ = false;
+                        state_ = IntroState::TITLE_SCREEN;
+                    } else {
+                        state_ = IntroState::PARTY_CREATION_CLASS;
+                        reset_party_creation();
+                    }
+                    action = IntroAction::SOUND_SEL;
+                } else if (preset_cursor_ == 2) { // FAST-FORWARD / ACCELERATED
+                    if (qol_settings_) {
+                        qol_settings_->apply_preset(GameplayPreset::FAST_FORWARD);
+                        if (is_startup_wizard_) qol_settings_->startup_wizard_completed = true;
+                    }
+                    if (is_startup_wizard_) {
+                        is_startup_wizard_ = false;
+                        state_ = IntroState::TITLE_SCREEN;
+                    } else {
+                        state_ = IntroState::PARTY_CREATION_CLASS;
+                        reset_party_creation();
+                    }
+                    action = IntroAction::SOUND_SEL;
+                } else if (preset_cursor_ == 3) { // CUSTOM...
+                    state_ = IntroState::CUSTOM_CONFIG;
+                    custom_cursor_ = 0;
+                    action = IntroAction::SOUND_SEL;
+                }
+            } else if (key == InputKey::CANCEL) {
+                if (is_startup_wizard_) {
+                    if (qol_settings_) {
+                        qol_settings_->apply_preset(GameplayPreset::MODERN_ENHANCED);
+                        qol_settings_->startup_wizard_completed = true;
+                    }
+                    is_startup_wizard_ = false;
+                }
+                state_ = IntroState::TITLE_SCREEN;
+                action = IntroAction::SOUND_MOVE;
+            }
+            break;
+        }
+
+        case IntroState::CUSTOM_CONFIG: {
+            int max_items = 6;
+            if (custom_tab_ == ConfigTab::DISPLAY) max_items = 6; // 5 opts + DONE
+            else if (custom_tab_ == ConfigTab::AUDIO) max_items = 6; // 5 opts + DONE
+            else if (custom_tab_ == ConfigTab::GAMEPLAY) max_items = 7; // 6 opts + DONE
+            else if (custom_tab_ == ConfigTab::QOL_UI) max_items = 10; // 9 opts + DONE
+
+            int done_index = max_items - 1;
+
+            if (key == InputKey::SELECT) {
+                // Cycle Tab
+                int t = (static_cast<int>(custom_tab_) + 1) % 4;
+                custom_tab_ = static_cast<ConfigTab>(t);
+                custom_cursor_ = 0;
+                action = IntroAction::SOUND_MOVE;
+                break;
+            }
+
+            if (key == InputKey::UP) {
+                custom_cursor_ = (custom_cursor_ + max_items - 1) % max_items;
+                action = IntroAction::SOUND_MOVE;
+            } else if (key == InputKey::DOWN) {
+                custom_cursor_ = (custom_cursor_ + 1) % max_items;
+                action = IntroAction::SOUND_MOVE;
+            } else if (key == InputKey::LEFT || key == InputKey::RIGHT || key == InputKey::CONFIRM) {
+                if (custom_cursor_ == done_index) {
+                    if (is_startup_wizard_) {
+                        if (qol_settings_) qol_settings_->startup_wizard_completed = true;
+                        state_ = IntroState::TITLE_SCREEN;
+                        is_startup_wizard_ = false;
+                        action = IntroAction::SOUND_SEL;
+                    } else {
+                        state_ = IntroState::PARTY_CREATION_CLASS;
+                        active_slot_ = 0;
+                        action = IntroAction::SOUND_SEL;
+                    }
+                } else {
+                    if (custom_tab_ == ConfigTab::DISPLAY) {
+                        switch (custom_cursor_) {
+                            case 0: {
+                                int cp = static_cast<int>(qol_settings_->crt_preset);
+                                if (key == InputKey::LEFT) cp = (cp + 3) % 4;
+                                else cp = (cp + 1) % 4;
+                                qol_settings_->crt_preset = static_cast<CRTPreset>(cp);
+                                qol_settings_->crt_params = CRTPipeline::get_preset_params(qol_settings_->crt_preset);
+                                break;
+                            }
+                            case 1: qol_settings_->widescreen_canvas_426x240 ^= true; break;
+                            case 2: qol_settings_->minimap_overlay_enabled ^= true; break;
+                            case 3: qol_settings_->high_contrast_ui ^= true; break;
+                            case 4: qol_settings_->screen_shake_enabled ^= true; break;
+                        }
+                    } else if (custom_tab_ == ConfigTab::AUDIO) {
+                        switch (custom_cursor_) {
+                            case 0:
+                                qol_settings_->audio_mode = (qol_settings_->audio_mode == AudioMode::ENHANCED_VRC6)
+                                    ? AudioMode::AUTHENTIC_CHIPTUNE : AudioMode::ENHANCED_VRC6;
+                                break;
+                            case 1:
+                                qol_settings_->authentic_channel_stealing ^= true;
+                                break;
+                            case 2:
+                                if (key == InputKey::LEFT) qol_settings_->master_volume = (qol_settings_->master_volume >= 5) ? qol_settings_->master_volume - 5 : 0;
+                                else qol_settings_->master_volume = std::min<uint8_t>(100, qol_settings_->master_volume + 5);
+                                break;
+                            case 3:
+                                if (key == InputKey::LEFT) qol_settings_->bgm_volume = (qol_settings_->bgm_volume >= 5) ? qol_settings_->bgm_volume - 5 : 0;
+                                else qol_settings_->bgm_volume = std::min<uint8_t>(100, qol_settings_->bgm_volume + 5);
+                                break;
+                            case 4:
+                                if (key == InputKey::LEFT) qol_settings_->sfx_volume = (qol_settings_->sfx_volume >= 5) ? qol_settings_->sfx_volume - 5 : 0;
+                                else qol_settings_->sfx_volume = std::min<uint8_t>(100, qol_settings_->sfx_volume + 5);
+                                break;
+                        }
+                    } else if (custom_tab_ == ConfigTab::GAMEPLAY) {
+                        if (custom_cursor_ == 0) {
+                            int p = static_cast<int>(qol_settings_->active_preset);
+                            if (key == InputKey::LEFT) p = (p + 3) % 4;
+                            else p = (p + 1) % 4;
+                            qol_settings_->apply_preset(static_cast<GameplayPreset>(p));
+                        } else {
+                            qol_settings_->active_preset = GameplayPreset::CUSTOM;
+                            switch (custom_cursor_) {
+                                case 1:
+                                    qol_settings_->retarget_mode = (qol_settings_->retarget_mode == RetargetMode::SMART_RETARGET)
+                                        ? RetargetMode::AUTHENTIC_NES : RetargetMode::SMART_RETARGET;
+                                    break;
+                                case 2: qol_settings_->turbo_fast_forward ^= true; break;
+                                case 3: qol_settings_->auto_battle_repeat_turn ^= true; break;
+                                case 4: qol_settings_->enable_dash_sprint ^= true; break;
+                                case 5: qol_settings_->fix_nes_spell_bugs ^= true; break;
+                            }
+                        }
+                    } else if (custom_tab_ == ConfigTab::QOL_UI) {
+                        qol_settings_->active_preset = GameplayPreset::CUSTOM;
+                        switch (custom_cursor_) {
+                            case 0: qol_settings_->bulk_shop_purchase ^= true; break;
+                            case 1: qol_settings_->quick_restock_shortcut ^= true; break;
+                            case 2: qol_settings_->one_touch_party_triage ^= true; break;
+                            case 3: qol_settings_->show_active_buff_auras ^= true; break;
+                            case 4: qol_settings_->inline_spell_mp_counters ^= true; break;
+                            case 5: qol_settings_->shop_equip_preview ^= true; break;
+                            case 6: qol_settings_->spike_tile_subtle_cues ^= true; break;
+                            case 7: qol_settings_->dungeon_exit_prompt ^= true; break;
+                            case 8: {
+                                int q = static_cast<int>(qol_settings_->quicksave_mode);
+                                if (key == InputKey::LEFT) q = (q + 2) % 3;
+                                else q = (q + 1) % 3;
+                                qol_settings_->quicksave_mode = static_cast<QuicksaveMode>(q);
+                                break;
+                            }
+                        }
+                    }
+                    action = IntroAction::SOUND_SEL;
+                }
+            } else if (key == InputKey::CANCEL) {
+                state_ = IntroState::PRESET_SELECT;
+                action = IntroAction::SOUND_MOVE;
             }
             break;
         }
@@ -132,7 +318,7 @@ IntroAction IntroEngine::handle_input(InputKey key, bool has_save_file) {
                     active_slot_--;
                     action = IntroAction::SOUND_MOVE;
                 } else {
-                    state_ = IntroState::TITLE_SCREEN;
+                    state_ = IntroState::PRESET_SELECT;
                     action = IntroAction::SOUND_MOVE;
                 }
             }
@@ -259,8 +445,9 @@ GameSaveData IntroEngine::create_new_game_party(
     save.gold = 500; // Starting GP in NES FF1
     save.vehicle = static_cast<uint8_t>(VehicleType::WALK);
     save.cur_map = 0; // Overworld
-    save.player_x = 153; // Authentic starting position between Conelia Castle and Conelia Town
-    save.player_y = 160;
+    save.in_overworld = true;
+    save.player_x = 153; // Authentic NES starting position south of Conelia
+    save.player_y = 163;
     save.valid = true;
 
     for (int i = 0; i < 4; ++i) {

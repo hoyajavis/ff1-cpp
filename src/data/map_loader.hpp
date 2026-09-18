@@ -12,7 +12,13 @@ class DataLoader;
 
 class MapLoader {
 public:
-    MapLoader(const std::string& base_path = "");
+    explicit MapLoader(const std::string& base_path = "");
+    ~MapLoader() = default;
+
+    MapLoader(const MapLoader&) = delete;
+    MapLoader& operator=(const MapLoader&) = delete;
+    MapLoader(MapLoader&&) noexcept = default;
+    MapLoader& operator=(MapLoader&&) noexcept = default;
 
     bool load_all_maps(const DataLoader* loader = nullptr);
 
@@ -31,7 +37,7 @@ private:
     std::vector<NPCObjectData> all_npcs_;
     std::vector<TeleportEntry> teleports_;
 
-    bool load_npc_objects();
+    bool load_npc_objects(const DataLoader* loader = nullptr);
     bool load_teleport_matrix(const DataLoader* loader = nullptr);
     bool build_standard_maps(const DataLoader* loader = nullptr);
 

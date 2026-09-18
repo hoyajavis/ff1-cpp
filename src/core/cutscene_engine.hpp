@@ -16,6 +16,12 @@ enum class CutsceneType {
 class CutsceneEngine {
 public:
     CutsceneEngine();
+    ~CutsceneEngine() = default;
+
+    CutsceneEngine(const CutsceneEngine&) = default;
+    CutsceneEngine& operator=(const CutsceneEngine&) = default;
+    CutsceneEngine(CutsceneEngine&&) noexcept = default;
+    CutsceneEngine& operator=(CutsceneEngine&&) noexcept = default;
 
     void start_cutscene(CutsceneType type);
     void update();

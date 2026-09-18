@@ -1,50 +1,10 @@
 #include "map_loader.hpp"
 #include "data_loader.hpp"
-#include <fstream>
+#include "asset_resolver.hpp"
 #include <iostream>
-#include <filesystem>
 #include <vector>
 
 namespace ff1 {
-
-static std::string resolve_map_asset_path(const std::string& base_path, const std::string& filename) {
-    std::vector<std::string> candidates;
-    if (!base_path.empty()) {
-        candidates.push_back(base_path + "/" + filename);
-    }
-    candidates.push_back("../FinalFantasyDisassembly_v1_0/Final Fantasy Disassembly/bin/" + filename);
-    candidates.push_back("../../FinalFantasyDisassembly_v1_0/Final Fantasy Disassembly/bin/" + filename);
-    candidates.push_back("../../../FinalFantasyDisassembly_v1_0/Final Fantasy Disassembly/bin/" + filename);
-    candidates.push_back("FinalFantasyDisassembly_v1_0/Final Fantasy Disassembly/bin/" + filename);
-
-    // Support cloned Entroper/FF1Disassembly repository paths
-    candidates.push_back("../FF1Disassembly/Final Fantasy Disassembly/bin/" + filename);
-    candidates.push_back("../../FF1Disassembly/Final Fantasy Disassembly/bin/" + filename);
-    candidates.push_back("../../../FF1Disassembly/Final Fantasy Disassembly/bin/" + filename);
-    candidates.push_back("FF1Disassembly/Final Fantasy Disassembly/bin/" + filename);
-
-    try {
-        std::filesystem::path cur = std::filesystem::current_path();
-        for (int i = 0; i < 5; ++i) {
-            std::filesystem::path p = cur / "FinalFantasyDisassembly_v1_0/Final Fantasy Disassembly/bin" / filename;
-            candidates.push_back(p.string());
-            std::filesystem::path p2 = cur / "FF1Disassembly/Final Fantasy Disassembly/bin" / filename;
-            candidates.push_back(p2.string());
-            if (cur.has_parent_path() && cur.parent_path() != cur) {
-                cur = cur.parent_path();
-            } else {
-                break;
-            }
-        }
-    } catch (...) {}
-
-    for (const auto& path : candidates) {
-        if (std::filesystem::exists(path)) {
-            return path;
-        }
-    }
-    return "";
-}
 
 MapLoader::MapLoader(const std::string& base_path) {
     if (base_path.empty()) {
@@ -55,48 +15,37 @@ MapLoader::MapLoader(const std::string& base_path) {
 }
 
 std::vector<uint8_t> MapLoader::read_binary_file(const std::string& filename) {
-    std::string resolved = resolve_map_asset_path(base_path_, filename);
-    if (resolved.empty()) {
-        std::cerr << "MapLoader: Failed to find file '" << filename << "' in any search path." << std::endl;
-        return {};
-    }
-
-    std::ifstream file(resolved, std::ios::binary);
-    if (!file) {
-        std::cerr << "MapLoader: Failed to open file " << resolved << std::endl;
-        return {};
-    }
-    return std::vector<uint8_t>((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    return AssetResolver::read_binary_file(base_path_, filename);
 }
 
 static const char* lut_StandardMapNames[64] = {
-    "Conelia Castle 1F",    // 0
-    "Conelia Castle 2F",    // 1
-    "Conelia Town",         // 2
-    "Pravoka Town",         // 3
-    "Elfland Town",         // 4
-    "Castle Elfland",       // 5
-    "Melmond Town",         // 6
-    "Crescent Lake Town",   // 7
-    "Gaia Town",            // 8
-    "Onrac Town",           // 9
-    "Temple of Fiends 1F",  // 10
-    "Earth Cave B1",        // 11
-    "Gurgu Volcano 1F",     // 12
-    "Ice Cave B1",          // 13
-    "Cardia Islands",       // 14
-    "Bahamut's Cave 1F",    // 15
-    "Waterfall Cave",       // 16
-    "Dwarven Cave",         // 17
-    "Matoya's Cave",        // 18
-    "Sarda's Cave",         // 19
-    "Marsh Cave 1F",        // 20
-    "Mirage Tower 1F",      // 21
-    "Castle of Ordeals 1F", // 22
-    "Sea Shrine 1F",        // 23
-    "Western Keep",         // 24
-    "Titan's Tunnel West",  // 25
-    "Titan's Tunnel East",  // 26
+    "Conelia Town",         // 0
+    "Pravoka Town",         // 1
+    "Elfland Town",         // 2
+    "Melmond Town",         // 3
+    "Crescent Lake Town",   // 4
+    "Gaia Town",            // 5
+    "Onrac Town",           // 6
+    "Lufenian Town",        // 7
+    "Conelia Castle 1F",    // 8
+    "Conelia Castle 2F",    // 9
+    "Castle Elfland",       // 10
+    "Western Keep",         // 11
+    "Temple of Fiends 1F",  // 12
+    "Earth Cave B1",        // 13
+    "Gurgu Volcano 1F",     // 14
+    "Ice Cave B1",          // 15
+    "Cardia Islands",       // 16
+    "Bahamut's Room",       // 17
+    "Waterfall Cave",       // 18
+    "Dwarven Cave",         // 19
+    "Matoya's Cave",        // 20
+    "Sarda's Cave",         // 21
+    "Marsh Cave 1F",        // 22
+    "Mirage Tower 1F",      // 23
+    "Castle of Ordeals 1F", // 24
+    "Sea Shrine 1F",        // 25
+    "Titan's Tunnel",       // 26
     "Earth Cave B2",        // 27
     "Earth Cave B3",        // 28
     "Earth Cave B4",        // 29
@@ -129,27 +78,61 @@ static const char* lut_StandardMapNames[64] = {
     "Temple of Fiends Past B2", // 56
     "Temple of Fiends Past B3", // 57
     "Temple of Fiends Past B4", // 58
-    "Temple of Fiends Past B5", // 59
+    "Chaos Chamber",        // 59
     "Caravan",              // 60
-    "Lufenian Town",        // 61
-    "Conelia Treasury",     // 62
-    "Chaos Chamber"         // 63
+    "Conelia Treasury",     // 61
+    "Special Map 2",        // 62
+    "Special Map 3"         // 63
 };
 
 bool MapLoader::load_all_maps(const DataLoader* loader) {
     bool ok = true;
-    ok &= load_npc_objects();
+    ok &= load_npc_objects(loader);
     ok &= load_teleport_matrix(loader);
     ok &= build_standard_maps(loader);
     return ok;
 }
 
-bool MapLoader::load_npc_objects() {
-    auto data = read_binary_file("0E_95D5_objectdata.bin");
-    if (data.empty()) return false;
-
+bool MapLoader::load_npc_objects(const DataLoader* loader) {
     all_npcs_.clear();
     map_npcs_.clear();
+
+    if (loader) {
+        const auto& bank_00 = loader->get_chr_bank_00();
+        if (bank_00.size() >= 0x4000) {
+            // Authentic NES lut_MapObjects at $B400 ($3400 offset in bank_00.dat)
+            // 64 Standard Maps * 16 Objects per map * 3 bytes (gfx_id, x, y)
+            for (uint8_t m = 0; m < 64; ++m) {
+                for (uint8_t i = 0; i < 16; ++i) {
+                    size_t off = 0x3400 + (static_cast<size_t>(m) * 48) + (static_cast<size_t>(i) * 3);
+                    uint8_t obj_id = bank_00[off + 0];
+                    uint8_t raw_x  = bank_00[off + 1];
+                    uint8_t raw_y  = bank_00[off + 2];
+                    uint8_t x      = raw_x & 0x3F;
+                    uint8_t y      = raw_y & 0x3F;
+                    uint8_t flags  = raw_x & 0xC0; // bit 7 = in_room, bit 6 = stationary
+
+                    if (x < 64 && y < 64 && obj_id != 0 && obj_id != 0xFF) {
+                        NPCObjectData npc;
+                        npc.obj_id      = obj_id;
+                        npc.map_id      = m;
+                        npc.x           = x;
+                        npc.y           = y;
+                        npc.graphic_id  = loader ? loader->get_npc_gfx_id(obj_id) : 0;
+                        npc.move_type   = flags; // bit 7 = in_room, bit 6 = stationary
+                        npc.dialogue_id = obj_id;
+
+                        all_npcs_.push_back(npc);
+                        map_npcs_[m].push_back(npc);
+                    }
+                }
+            }
+            return true;
+        }
+    }
+
+    auto data = read_binary_file("0E_95D5_objectdata.bin");
+    if (data.empty()) return false;
 
     size_t count = data.size() / 8;
     for (size_t i = 0; i < count; ++i) {
@@ -202,22 +185,6 @@ bool MapLoader::load_teleport_matrix(const DataLoader* loader) {
         }
     }
 
-    // Default Fallback Handlers for Key Town/Castle Gateways
-    // Conelia Town <-> Overworld
-    TeleportEntry t1; t1.from_map = 0; t1.from_x = 152; t1.from_y = 144; t1.target_map = 2; t1.target_x = 41; t1.target_y = 22;
-    teleports_.push_back(t1);
-
-    TeleportEntry t2; t2.from_map = 2; t2.from_x = 41; t2.from_y = 23; t2.target_map = 0; t2.target_x = 152; t2.target_y = 145;
-    teleports_.push_back(t2);
-
-    // Conelia Castle <-> Overworld
-    TeleportEntry t3; t3.from_map = 0; t3.from_x = 152; t3.from_y = 142; t3.target_map = 0; t3.target_x = 16; t3.target_y = 23;
-    teleports_.push_back(t3);
-
-    // Temple of Fiends <-> Overworld
-    TeleportEntry t5; t5.from_map = 0; t5.from_x = 160; t5.from_y = 130; t5.target_map = 10; t5.target_x = 22; t5.target_y = 24;
-    teleports_.push_back(t5);
-
     return true;
 }
 
@@ -233,6 +200,10 @@ bool MapLoader::build_standard_maps(const DataLoader* loader) {
 
         if (loader) {
             sm.layout = loader->decompress_standard_map(m);
+            const auto& t_assign = loader->get_tileset_assignments();
+            if (m < t_assign.size()) {
+                sm.tileset_id = t_assign[m];
+            }
         }
 
         if (sm.layout.empty() || sm.layout.size() < 64 * 64) {
@@ -255,17 +226,17 @@ bool MapLoader::build_standard_maps(const DataLoader* loader) {
 }
 
 const StandardMapData& MapLoader::get_standard_map(uint8_t map_id) const {
-    static StandardMapData empty;
+    static const StandardMapData s_empty_map{};
     auto it = maps_.find(map_id);
     if (it != maps_.end()) return it->second;
-    return empty;
+    return s_empty_map;
 }
 
 const std::vector<NPCObjectData>& MapLoader::get_npcs_for_map(uint8_t map_id) const {
-    static std::vector<NPCObjectData> empty;
+    static const std::vector<NPCObjectData> s_empty_npcs{};
     auto it = map_npcs_.find(map_id);
     if (it != map_npcs_.end()) return it->second;
-    return empty;
+    return s_empty_npcs;
 }
 
 } // namespace ff1
