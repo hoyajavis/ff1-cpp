@@ -13,6 +13,7 @@ Welcome to the technical documentation repository for the **Final Fantasy I C++ 
 | **[Spell System Reference](SPELLS_REFERENCE.md)** | Complete 64-spell encyclopedia (Tiers 1–8), shop locations, class permissions, and in-combat usable relic invocations. | Gameplay Engineers, QA |
 | **[Audio & SFX Reference](SFX_REFERENCE.md)** | APU sound effects register addresses, square/noise channel envelopes, and disassembly cross-reference. | Audio Engineers |
 | **[Engine Architecture & Lessons Learned](ARCHITECTURE_LESSONS.md)** | Deep architectural patterns (RAII, memory ownership, `PixelSurface`, state serialization) and debugging checklists. | Core Engine Developers |
+| **[v1.0.0 Code Quality Audit](CODE_QUALITY_AUDIT_v1.0.0.md)** | Top-to-bottom C++20 code quality audit, MSVC/ASan/`clang-tidy` verification matrix, and phased remediation roadmap. | Maintainers, Engineers |
 | **[Player Controls Manual](../CONTROLS.md)** | Complete keyboard and gamepad input bindings for exploration, combat, cartography, and hotkeys. | Players, Testers |
 
 ---
