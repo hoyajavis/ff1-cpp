@@ -5,6 +5,7 @@
 #include <array>
 #include <cstdint>
 #include <mutex>
+#include <atomic>
 #include "audio_engine.hpp"
 
 namespace ff1 {
@@ -82,16 +83,18 @@ public:
     void stop_track();
     void trigger_sfx(SoundEffect sfx, float pan = 0.0f);
     void set_vehicle_ambient(VehicleAmbientType type) {
-        std::lock_guard<std::recursive_mutex> lock(mutex_);
-        vehicle_ambient_ = type;
+        vehicle_ambient_.store(type, std::memory_order_relaxed);
     }
-    VehicleAmbientType get_vehicle_ambient() const { return vehicle_ambient_; }
+    VehicleAmbientType get_vehicle_ambient() const {
+        return vehicle_ambient_.load(std::memory_order_relaxed);
+    }
 
     void set_channel_stealing(bool enable) {
-        std::lock_guard<std::recursive_mutex> lock(mutex_);
-        authentic_channel_stealing_ = enable;
+        authentic_channel_stealing_.store(enable, std::memory_order_relaxed);
     }
-    bool is_channel_stealing_enabled() const { return authentic_channel_stealing_; }
+    bool is_channel_stealing_enabled() const {
+        return authentic_channel_stealing_.load(std::memory_order_relaxed);
+    }
 
     void start_bgm_fade_out(int frames);
     void start_bgm_fade_in(int frames);
@@ -119,8 +122,8 @@ private:
     std::vector<uint8_t> score_data_;
     uint8_t current_track_id_ = 0;
     bool track_playing_ = false;
-    bool authentic_channel_stealing_ = false;
-    VehicleAmbientType vehicle_ambient_ = VehicleAmbientType::NONE;
+    std::atomic<bool> authentic_channel_stealing_{false};
+    std::atomic<VehicleAmbientType> vehicle_ambient_{VehicleAmbientType::NONE};
     int vehicle_ambient_frame_ = 0;
 
     // Dynamic BGM Fading (US-8.x)

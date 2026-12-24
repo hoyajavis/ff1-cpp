@@ -22,23 +22,27 @@ struct PixelSurface {
         : pixels(ptr, count), width(w), height(h), stride(str == 0 ? w : str), offset_x(off_x), offset_y(off_y) {}
 
     void set_pixel(int x, int y, uint32_t color) {
-        if (x >= 0 && x < width && y >= 0 && y < height) {
+        if (x >= 0 && x < width && y >= 0 && y < height && stride > 0) {
             int actual_x = x + offset_x;
             int actual_y = y + offset_y;
-            size_t idx = static_cast<size_t>(actual_y * stride + actual_x);
-            if (idx < pixels.size()) {
-                pixels[idx] = color;
+            if (actual_x >= 0 && actual_y >= 0 && actual_x < stride) {
+                size_t idx = static_cast<size_t>(actual_y) * static_cast<size_t>(stride) + static_cast<size_t>(actual_x);
+                if (idx < pixels.size()) {
+                    pixels[idx] = color;
+                }
             }
         }
     }
 
     uint32_t get_pixel(int x, int y) const {
-        if (x >= 0 && x < width && y >= 0 && y < height) {
+        if (x >= 0 && x < width && y >= 0 && y < height && stride > 0) {
             int actual_x = x + offset_x;
             int actual_y = y + offset_y;
-            size_t idx = static_cast<size_t>(actual_y * stride + actual_x);
-            if (idx < pixels.size()) {
-                return pixels[idx];
+            if (actual_x >= 0 && actual_y >= 0 && actual_x < stride) {
+                size_t idx = static_cast<size_t>(actual_y) * static_cast<size_t>(stride) + static_cast<size_t>(actual_x);
+                if (idx < pixels.size()) {
+                    return pixels[idx];
+                }
             }
         }
         return 0;

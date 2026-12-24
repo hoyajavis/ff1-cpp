@@ -11,9 +11,6 @@ AudioEngine::~AudioEngine() {
     shutdown();
 }
 
-AudioEngine::AudioEngine(AudioEngine&&) noexcept = default;
-AudioEngine& AudioEngine::operator=(AudioEngine&&) noexcept = default;
-
 bool AudioEngine::init() {
     if (initialized_) return true;
 
@@ -187,8 +184,8 @@ float AudioEngine::get_music_fade_multiplier() const {
 }
 
 void AudioEngine::set_audio_mode(AudioMode mode) {
-    if (audio_mode_ == mode) return;
-    audio_mode_ = mode;
+    if (audio_mode_.load(std::memory_order_relaxed) == mode) return;
+    audio_mode_.store(mode, std::memory_order_relaxed);
     std::string mode_str = (mode == AudioMode::ENHANCED_VRC6) ? "Enhanced VRC6 Multi-Channel" : "Authentic 2A03 Chiptune";
     std::cout << "AudioEngine: Switched audio synthesis mode to [" << mode_str << "]" << std::endl;
 }
@@ -240,11 +237,11 @@ void AudioEngine::audio_callback(void* userdata, uint8_t* stream, int len) {
         return;
     }
 
-    float m_vol = static_cast<float>(self->master_volume_) / 100.0f;
-    float b_vol = static_cast<float>(self->bgm_volume_) / 100.0f;
-    float s_vol = static_cast<float>(self->sfx_volume_) / 100.0f;
+    float m_vol = static_cast<float>(self->master_volume_.load(std::memory_order_relaxed)) / 100.0f;
+    float b_vol = static_cast<float>(self->bgm_volume_.load(std::memory_order_relaxed)) / 100.0f;
+    float s_vol = static_cast<float>(self->sfx_volume_.load(std::memory_order_relaxed)) / 100.0f;
 
-    self->synth_->generate_samples(buffer, num_frames, m_vol, b_vol, s_vol, self->audio_mode_);
+    self->synth_->generate_samples(buffer, num_frames, m_vol, b_vol, s_vol, self->audio_mode_.load(std::memory_order_relaxed));
 }
 
 } // namespace ff1

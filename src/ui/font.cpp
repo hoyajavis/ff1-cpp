@@ -164,13 +164,13 @@ void Font::draw_string_px(PixelSurface& surface, int px, int py, const std::stri
 
 void Font::draw_string(uint32_t* pixel_buffer, int pitch, int tile_x, int tile_y, const std::string& text, uint32_t color) {
     if (!pixel_buffer || pitch <= 0) return;
-    PixelSurface surf(pixel_buffer, static_cast<size_t>(pitch * 240), pitch, 240);
+    PixelSurface surf(pixel_buffer, static_cast<size_t>(pitch) * 240u, pitch, 240);
     draw_string(surf, tile_x, tile_y, text, color);
 }
 
 void Font::draw_string_px(uint32_t* pixel_buffer, int pitch, int px, int py, const std::string& text, uint32_t color) {
     if (!pixel_buffer || pitch <= 0) return;
-    PixelSurface surf(pixel_buffer, static_cast<size_t>(pitch * 240), pitch, 240);
+    PixelSurface surf(pixel_buffer, static_cast<size_t>(pitch) * 240u, pitch, 240);
     draw_string_px(surf, px, py, text, color);
 }
 

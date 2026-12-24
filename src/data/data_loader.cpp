@@ -480,7 +480,9 @@ const MagicData& DataLoader::get_spell(uint8_t id) const {
 }
 
 const MagicData& DataLoader::get_skill(uint8_t raw_skill_id) const {
-    return get_spell(raw_skill_id + 66);
+    static MagicData empty;
+    if (raw_skill_id >= 26) return empty;
+    return get_spell(static_cast<uint8_t>(raw_skill_id + 66));
 }
 
 const EnemyData& DataLoader::get_enemy(uint8_t id) const {
@@ -513,14 +515,16 @@ uint16_t DataLoader::get_item_price(uint8_t raw_id) const {
 }
 
 bool DataLoader::can_class_equip_weapon(ClassType c, uint8_t wep_id) {
-    if (wep_id >= 40) return false;
-    uint16_t mask = 0x800 >> static_cast<uint8_t>(c);
+    uint8_t cid = static_cast<uint8_t>(c);
+    if (wep_id >= 40 || cid >= 12) return false;
+    uint16_t mask = static_cast<uint16_t>(0x800u >> cid);
     return (lut_WeaponPermissions[wep_id] & mask) == 0;
 }
 
 bool DataLoader::can_class_equip_armor(ClassType c, uint8_t arm_id) {
-    if (arm_id >= 40) return false;
-    uint16_t mask = 0x800 >> static_cast<uint8_t>(c);
+    uint8_t cid = static_cast<uint8_t>(c);
+    if (arm_id >= 40 || cid >= 12) return false;
+    uint16_t mask = static_cast<uint16_t>(0x800u >> cid);
     return (lut_ArmorPermissions[arm_id] & mask) == 0;
 }
 
@@ -706,7 +710,8 @@ std::vector<uint8_t> DataLoader::decompress_standard_map(uint8_t map_id) const {
             uint8_t tile = b & 0x7F;
             if (curr >= map_pool.size()) break;
             uint8_t len = map_pool[curr++];
-            int count = (len == 0) ? 256 : len;
+            size_t count = (len == 0) ? 256u : static_cast<size_t>(len);
+            count = std::min<size_t>(count, 4096u - out.size());
             out.insert(out.end(), count, tile);
         }
     }

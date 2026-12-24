@@ -1,7 +1,12 @@
 #include "save_system.hpp"
 #include "core/spell_inventory.hpp"
+#include <algorithm>
+#include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <sstream>
+#include <vector>
 
 namespace ff1 {
 
@@ -72,6 +77,63 @@ inline bool read_bool(std::istream& is, bool& val) {
     return false;
 }
 
+inline uint32_t decode_u32_le(const uint8_t* p) {
+    return static_cast<uint32_t>(p[0]) |
+           (static_cast<uint32_t>(p[1]) << 8) |
+           (static_cast<uint32_t>(p[2]) << 16) |
+           (static_cast<uint32_t>(p[3]) << 24);
+}
+
+uint32_t compute_crc32(const uint8_t* data, size_t len) {
+    uint32_t crc = 0xFFFFFFFFu;
+    for (size_t i = 0; i < len; ++i) {
+        crc ^= static_cast<uint32_t>(data[i]);
+        for (int b = 0; b < 8; ++b) {
+            uint32_t mask = static_cast<uint32_t>(-static_cast<int32_t>(crc & 1u));
+            crc = (crc >> 1) ^ (0xEDB88320u & mask);
+        }
+    }
+    return ~crc;
+}
+
+bool read_entire_file(const std::string& filepath, std::string& out_bytes) {
+    std::ifstream in(filepath, std::ios::binary | std::ios::ate);
+    if (!in.is_open()) return false;
+    std::streamsize sz = in.tellg();
+    if (sz < 0) return false;
+    in.seekg(0, std::ios::beg);
+    out_bytes.resize(static_cast<size_t>(sz));
+    if (sz > 0 && !in.read(&out_bytes[0], sz)) {
+        return false;
+    }
+    return true;
+}
+
+bool atomic_write_file(const std::string& filepath, const std::string& bytes) {
+    std::filesystem::path dst_path(filepath);
+    std::filesystem::path tmp_path(filepath + ".tmp");
+    {
+        std::ofstream out(tmp_path, std::ios::binary | std::ios::trunc);
+        if (!out.is_open()) return false;
+        out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+        out.flush();
+        if (!out.good()) {
+            out.close();
+            std::error_code rm_ec;
+            std::filesystem::remove(tmp_path, rm_ec);
+            return false;
+        }
+    }
+    std::error_code ec;
+    std::filesystem::rename(tmp_path, dst_path, ec);
+    if (ec) {
+        std::error_code rm_ec;
+        std::filesystem::remove(tmp_path, rm_ec);
+        return false;
+    }
+    return true;
+}
+
 inline void write_stats(std::ostream& os, const CharacterStats& s) {
     write_u16(os, s.hp);
     write_u16(os, s.max_hp);
@@ -116,13 +178,12 @@ inline bool read_stats(std::istream& is, CharacterStats& s) {
 } // anonymous namespace
 
 bool SaveSystem::save_game(const std::string& filepath, const GameSaveData& data) {
-    std::ofstream out(filepath, std::ios::binary);
-    if (!out) return false;
+    std::ostringstream out(std::ios::binary);
 
-    // Header magic "FF1SAVE" (8 bytes) + version (uint32_t = 3)
+    // Header magic "FF1SAVE\0" (8 bytes) + version (uint32_t = 4)
     const char magic[8] = "FF1SAVE";
     out.write(magic, 8);
-    write_u32(out, 3); // Save format version 3 (US-4.1 Spell Materia)
+    write_u32(out, 4); // Save format version 4 (shared_bag, mana_crystals, CRC32)
 
     write_u32(out, data.gold);
     write_u8(out, data.vehicle);
@@ -164,7 +225,7 @@ bool SaveSystem::save_game(const std::string& filepath, const GameSaveData& data
         write_u8(out, ch.status_ailments);
     }
 
-    // Consumables
+    // Consumables (v1..v3 fields)
     write_u8(out, data.consumables.heal_potions);
     write_u8(out, data.consumables.pure_potions);
     write_u8(out, data.consumables.soft_potions);
@@ -189,56 +250,86 @@ bool SaveSystem::save_game(const std::string& filepath, const GameSaveData& data
     }
 
     // Spell Materia Inventory (US-4.1) — 128 copies * 4 bytes = 512 bytes
-    for (int i = 0; i < (int)GameSaveData::SPELL_INVENTORY_CAP; ++i) {
-        const auto& sc = data.spell_inventory[static_cast<size_t>(i)];
+    for (size_t i = 0; i < GameSaveData::SPELL_INVENTORY_CAP; ++i) {
+        const auto& sc = data.spell_inventory[i];
         write_u8(out, sc.spell_id);
         write_u8(out, sc.equipped_hero);
         write_u8(out, sc.equipped_tier);
         write_u8(out, sc.equipped_slot);
     }
 
-    return out.good();
+    // Version 4 additions: mana_crystals + 32-slot shared_bag
+    write_u8(out, data.consumables.mana_crystals);
+    for (const auto& item : data.shared_bag) {
+        write_u8(out, item.type);
+        write_u8(out, item.id);
+        write_u8(out, item.quantity);
+    }
+
+    if (!out.good()) return false;
+
+    std::string payload = out.str();
+    uint32_t crc = compute_crc32(reinterpret_cast<const uint8_t*>(payload.data()), payload.size());
+    std::ostringstream crc_stream(std::ios::binary);
+    write_u32(crc_stream, crc);
+    payload.append(crc_stream.str());
+
+    return atomic_write_file(filepath, payload);
 }
 
 bool SaveSystem::load_game(const std::string& filepath, GameSaveData& data) {
-    std::ifstream in(filepath, std::ios::binary);
-    if (!in) return false;
+    std::string raw;
+    if (!read_entire_file(filepath, raw)) return false;
+    if (raw.size() < 12) return false;
+    if (raw.compare(0, 7, "FF1SAVE") != 0 || raw[7] != '\0') return false;
 
-    char magic[8];
-    if (!in.read(magic, 8)) return false;
-    if (std::string(magic, 7) != "FF1SAVE") return false;
+    uint32_t version = decode_u32_le(reinterpret_cast<const uint8_t*>(raw.data() + 8));
+    if (version < 1 || version > 4) return false;
 
-    uint32_t version = 0;
-    if (!read_u32(in, version)) return false;
-    if (version < 1 || version > 3) return false;
+    std::string payload_slice;
+    if (version >= 4) {
+        if (raw.size() < 16) return false;
+        size_t payload_len = raw.size() - 4;
+        uint32_t stored_crc = decode_u32_le(reinterpret_cast<const uint8_t*>(raw.data() + payload_len));
+        uint32_t computed_crc = compute_crc32(reinterpret_cast<const uint8_t*>(raw.data()), payload_len);
+        if (stored_crc != computed_crc) return false;
+        payload_slice.assign(raw.data() + 12, payload_len - 12);
+    } else {
+        payload_slice.assign(raw.data() + 12, raw.size() - 12);
+    }
 
-    if (!read_u32(in, data.gold)) return false;
-    if (!read_u8(in, data.vehicle)) return false;
-    if (!read_u8(in, data.cur_map)) return false;
-    if (!read_u8(in, data.player_x)) return false;
-    if (!read_u8(in, data.player_y)) return false;
+    std::istringstream in(payload_slice, std::ios::binary);
+    GameSaveData tmp{};
+
+    if (!read_u32(in, tmp.gold)) return false;
+    if (!read_u8(in, tmp.vehicle)) return false;
+    if (!read_u8(in, tmp.cur_map)) return false;
+    if (!read_u8(in, tmp.player_x)) return false;
+    if (!read_u8(in, tmp.player_y)) return false;
     if (version >= 2) {
-        if (!read_bool(in, data.in_overworld)) return false;
+        if (!read_bool(in, tmp.in_overworld)) return false;
     } else {
         // Version 1 backward compatibility:
         // If cur_map == 0 and coordinates are >= 100, it was saved on Overworld.
         // If coordinates are small (< 64), it was saved inside Conelia Town (e.g. at the Inn).
-        if (data.cur_map == 0) {
-            data.in_overworld = (data.player_x >= 100 && data.player_y >= 100);
+        if (tmp.cur_map == 0) {
+            tmp.in_overworld = (tmp.player_x >= 100 && tmp.player_y >= 100);
         } else {
-            data.in_overworld = false;
+            tmp.in_overworld = false;
         }
     }
-    if (!read_u8(in, data.ship_x)) return false;
-    if (!read_u8(in, data.ship_y)) return false;
-    if (!read_bool(in, data.ship_visible)) return false;
-    if (!read_bool(in, data.has_canoe)) return false;
-    if (!read_u8(in, data.airship_x)) return false;
-    if (!read_u8(in, data.airship_y)) return false;
-    if (!read_bool(in, data.airship_visible)) return false;
+    if (!tmp.in_overworld && tmp.cur_map >= 64) return false;
+
+    if (!read_u8(in, tmp.ship_x)) return false;
+    if (!read_u8(in, tmp.ship_y)) return false;
+    if (!read_bool(in, tmp.ship_visible)) return false;
+    if (!read_bool(in, tmp.has_canoe)) return false;
+    if (!read_u8(in, tmp.airship_x)) return false;
+    if (!read_u8(in, tmp.airship_y)) return false;
+    if (!read_bool(in, tmp.airship_visible)) return false;
 
     for (int i = 0; i < 4; ++i) {
-        auto& ch = data.party[static_cast<size_t>(i)];
+        auto& ch = tmp.party[static_cast<size_t>(i)];
         uint8_t name_len = 0;
         if (!read_u8(in, name_len)) return false;
         if (name_len > 0) {
@@ -250,6 +341,7 @@ bool SaveSystem::load_game(const std::string& filepath, GameSaveData& data) {
 
         uint8_t ctype = 0;
         if (!read_u8(in, ctype)) return false;
+        if (ctype >= 12 && ctype != 0xFF) return false;
         ch.char_class = static_cast<ClassType>(ctype);
 
         if (!read_u8(in, ch.level)) return false;
@@ -277,53 +369,78 @@ bool SaveSystem::load_game(const std::string& filepath, GameSaveData& data) {
     }
 
     // Consumables
-    if (!read_u8(in, data.consumables.heal_potions)) return false;
-    if (!read_u8(in, data.consumables.pure_potions)) return false;
-    if (!read_u8(in, data.consumables.soft_potions)) return false;
-    if (!read_u8(in, data.consumables.tents)) return false;
-    if (!read_u8(in, data.consumables.cabins)) return false;
-    if (!read_u8(in, data.consumables.houses)) return false;
+    if (!read_u8(in, tmp.consumables.heal_potions)) return false;
+    if (!read_u8(in, tmp.consumables.pure_potions)) return false;
+    if (!read_u8(in, tmp.consumables.soft_potions)) return false;
+    if (!read_u8(in, tmp.consumables.tents)) return false;
+    if (!read_u8(in, tmp.consumables.cabins)) return false;
+    if (!read_u8(in, tmp.consumables.houses)) return false;
 
     // Orbs lit
     for (int o = 0; o < 4; ++o) {
-        if (!read_bool(in, data.orbs_lit[static_cast<size_t>(o)])) return false;
+        if (!read_bool(in, tmp.orbs_lit[static_cast<size_t>(o)])) return false;
     }
 
     // Key items & flags (256 bytes)
-    if (!in.read(reinterpret_cast<char*>(data.key_items_and_flags.data()), 256)) return false;
+    if (!in.read(reinterpret_cast<char*>(tmp.key_items_and_flags.data()), 256)) return false;
 
     // Opened chests (256 bytes)
-    if (!in.read(reinterpret_cast<char*>(data.opened_chests.data()), 256)) return false;
+    if (!in.read(reinterpret_cast<char*>(tmp.opened_chests.data()), 256)) return false;
 
     // Game flags (256 bytes)
-    if (in.peek() != EOF) {
-        in.read(reinterpret_cast<char*>(data.game_flags.data()), 256);
+    if (version >= 4) {
+        if (!in.read(reinterpret_cast<char*>(tmp.game_flags.data()), 256)) return false;
+    } else if (in.peek() != EOF) {
+        if (!in.read(reinterpret_cast<char*>(tmp.game_flags.data()), 256)) return false;
     }
 
     // Bestiary kill counts (128 * 2 bytes)
-    for (int m = 0; m < 128; ++m) {
-        if (in.peek() != EOF) {
-            read_u16(in, data.bestiary_kill_counts[static_cast<size_t>(m)]);
+    if (version >= 4) {
+        for (int m = 0; m < 128; ++m) {
+            if (!read_u16(in, tmp.bestiary_kill_counts[static_cast<size_t>(m)])) return false;
+        }
+    } else {
+        for (int m = 0; m < 128; ++m) {
+            if (in.peek() == EOF) break;
+            if (!read_u16(in, tmp.bestiary_kill_counts[static_cast<size_t>(m)])) return false;
         }
     }
 
     // Spell Materia Inventory (US-4.1)
-    if (version >= 3) {
-        // Native v3 format: 128 copies * 4 bytes each
-        for (int i = 0; i < (int)GameSaveData::SPELL_INVENTORY_CAP; ++i) {
+    if (version >= 4) {
+        for (size_t i = 0; i < GameSaveData::SPELL_INVENTORY_CAP; ++i) {
+            auto& sc = tmp.spell_inventory[i];
+            if (!read_u8(in, sc.spell_id)) return false;
+            if (!read_u8(in, sc.equipped_hero)) return false;
+            if (!read_u8(in, sc.equipped_tier)) return false;
+            if (!read_u8(in, sc.equipped_slot)) return false;
+        }
+    } else if (version == 3) {
+        for (size_t i = 0; i < GameSaveData::SPELL_INVENTORY_CAP; ++i) {
             if (in.peek() == EOF) break;
-            auto& sc = data.spell_inventory[static_cast<size_t>(i)];
-            read_u8(in, sc.spell_id);
-            read_u8(in, sc.equipped_hero);
-            read_u8(in, sc.equipped_tier);
-            read_u8(in, sc.equipped_slot);
+            auto& sc = tmp.spell_inventory[i];
+            if (!read_u8(in, sc.spell_id)) return false;
+            if (!read_u8(in, sc.equipped_hero)) return false;
+            if (!read_u8(in, sc.equipped_tier)) return false;
+            if (!read_u8(in, sc.equipped_slot)) return false;
         }
     } else {
         // v1/v2 migration: populate inventory from hero.spells[8][3]
-        SpellInventory::migrate_from_hero_spells(data);
+        SpellInventory::migrate_from_hero_spells(tmp);
     }
 
-    data.valid = true;
+    // Version 4 additions: mana_crystals + 32-slot shared_bag
+    if (version >= 4) {
+        if (!read_u8(in, tmp.consumables.mana_crystals)) return false;
+        for (auto& item : tmp.shared_bag) {
+            if (!read_u8(in, item.type)) return false;
+            if (!read_u8(in, item.id)) return false;
+            if (!read_u8(in, item.quantity)) return false;
+        }
+    }
+
+    tmp.valid = true;
+    data = std::move(tmp);
     return true;
 }
 
@@ -336,16 +453,27 @@ bool SaveSystem::load_and_consume_suspend(const std::string& filepath, GameSaveD
         return false;
     }
     // Delete the suspend file after loading to prevent save-scumming (US-6.3)
-    std::remove(filepath.c_str());
+    if (std::remove(filepath.c_str()) != 0) {
+        std::cerr << "SaveSystem: Warning: failed to remove suspend file '" << filepath << "'" << std::endl;
+    }
     return true;
 }
 
 bool SaveSystem::has_suspend_save(const std::string& filepath) {
-    std::ifstream in(filepath, std::ios::binary);
-    if (!in.is_open()) return false;
-    char magic[4];
-    if (!in.read(magic, 4)) return false;
-    return (magic[0] == 'F' && magic[1] == 'F' && magic[2] == '1' && magic[3] == 'S');
+    std::string raw;
+    if (!read_entire_file(filepath, raw)) return false;
+    if (raw.size() < 12) return false;
+    if (raw.compare(0, 7, "FF1SAVE") != 0 || raw[7] != '\0') return false;
+    uint32_t version = decode_u32_le(reinterpret_cast<const uint8_t*>(raw.data() + 8));
+    if (version < 1 || version > 4) return false;
+    if (version >= 4) {
+        if (raw.size() < 16) return false;
+        size_t payload_len = raw.size() - 4;
+        uint32_t stored_crc = decode_u32_le(reinterpret_cast<const uint8_t*>(raw.data() + payload_len));
+        uint32_t computed_crc = compute_crc32(reinterpret_cast<const uint8_t*>(raw.data()), payload_len);
+        if (stored_crc != computed_crc) return false;
+    }
+    return true;
 }
 
 bool SaveSystem::delete_suspend(const std::string& filepath) {

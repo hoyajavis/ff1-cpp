@@ -214,7 +214,7 @@ IntroAction IntroEngine::handle_input(InputKey key, bool has_save_file) {
                         active_slot_ = 0;
                         action = IntroAction::SOUND_SEL;
                     }
-                } else {
+                } else if (qol_settings_) {
                     if (custom_tab_ == ConfigTab::DISPLAY) {
                         switch (custom_cursor_) {
                             case 0: {

@@ -342,6 +342,7 @@ inline KeyItemInfo get_key_item_info(KeyItem item) {
 
 // Check authentic NES class spell permissions (0..63)
 inline bool can_class_learn_spell(ClassType ctype, uint8_t spell_id) {
+    if (spell_id >= 64) return false;
     uint8_t tier = (spell_id / 8) + 1; // 1..8
     bool is_white = ((spell_id % 8) < 4);
 

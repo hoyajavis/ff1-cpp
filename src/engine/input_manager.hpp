@@ -14,6 +14,11 @@ public:
     InputManager();
     ~InputManager();
 
+    InputManager(const InputManager&) = delete;
+    InputManager& operator=(const InputManager&) = delete;
+    InputManager(InputManager&&) = delete;
+    InputManager& operator=(InputManager&&) = delete;
+
     // GameController lifecycle
     void init_controllers();
     void close_controller();

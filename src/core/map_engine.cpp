@@ -377,7 +377,7 @@ bool MapEngine::can_move_to(int x, int y, VehicleType vehicle, const GameSaveDat
         size_t tile_idx = static_cast<size_t>(tile & 0x7F);
 
         uint8_t tileset_id = 0;
-        if (bank_00.size() >= 0x2D00) {
+        if (current_map_id_ < 64 && bank_00.size() >= 0x2D00) {
             tileset_id = bank_00[0x2CC0 + current_map_id_] & 0x07;
         }
         size_t prop_off = 0x0800 + (static_cast<size_t>(tileset_id) * 256) + (tile_idx * 2);
@@ -413,7 +413,7 @@ bool MapEngine::check_door_unlock(int target_x, int target_y, GameSaveData& save
 
     const auto& bank_00 = loader_.get_chr_bank_00();
     uint8_t tileset_id = 0;
-    if (bank_00.size() >= 0x2D00) {
+    if (current_map_id_ < 64 && bank_00.size() >= 0x2D00) {
         tileset_id = bank_00[0x2CC0 + current_map_id_] & 0x07;
     }
     size_t prop_off = 0x0800 + (static_cast<size_t>(tileset_id) * 256) + (tile_idx * 2);
@@ -586,7 +586,7 @@ bool MapEngine::move_player(Direction dir, GameSaveData& save_data, std::string&
         }
 
         uint8_t tileset_id = 0;
-        if (bank_00.size() >= 0x2D00) {
+        if (current_map_id_ < 64 && bank_00.size() >= 0x2D00) {
             tileset_id = bank_00[0x2CC0 + current_map_id_] & 0x07;
         }
         size_t prop_off = 0x0800 + (static_cast<size_t>(tileset_id) * 256) + (tile_idx * 2);
@@ -612,6 +612,9 @@ bool MapEngine::move_player(Direction dir, GameSaveData& save_data, std::string&
             } else if (tele_type == 0x80) {
                 // In-dungeon stairs/door teleport ($AD00, $AD40, $AD80)
                 uint8_t tele_id = prop1 & 0x3F;
+                if (0x2D80u + static_cast<size_t>(tele_id) >= bank_00.size()) {
+                    return true;
+                }
                 uint8_t target_map = bank_00[0x2D80 + tele_id];
                 uint8_t t_x        = bank_00[0x2D00 + tele_id];
                 uint8_t t_y        = bank_00[0x2D40 + tele_id];
@@ -785,7 +788,7 @@ bool MapEngine::check_interaction(GameSaveData& save_data, std::string& out_mess
 
         const auto& bank_00 = loader_.get_chr_bank_00();
         uint8_t tileset_id = 0;
-        if (bank_00.size() >= 0x2D00) {
+        if (current_map_id_ < 64 && bank_00.size() >= 0x2D00) {
             tileset_id = bank_00[0x2CC0 + current_map_id_] & 0x07;
         }
         size_t prop_off = 0x0800 + (static_cast<size_t>(tileset_id) * 256) + (tile_idx * 2);
@@ -921,7 +924,7 @@ void MapEngine::update_npcs(const GameSaveData& save_data) {
 
         const auto& bank_00 = loader_.get_chr_bank_00();
         uint8_t tileset_id = 0;
-        if (bank_00.size() >= 0x2D00) {
+        if (current_map_id_ < 64 && bank_00.size() >= 0x2D00) {
             tileset_id = bank_00[0x2CC0 + current_map_id_] & 0x07;
         }
         size_t prop_off = 0x0800 + (static_cast<size_t>(tileset_id) * 256) + (tile_idx * 2);

@@ -5,6 +5,7 @@
 #include <vector>
 #include <cstdint>
 #include <memory>
+#include <atomic>
 #include <SDL.h>
 
 namespace ff1 {
@@ -76,8 +77,8 @@ public:
 
     AudioEngine(const AudioEngine&) = delete;
     AudioEngine& operator=(const AudioEngine&) = delete;
-    AudioEngine(AudioEngine&&) noexcept;
-    AudioEngine& operator=(AudioEngine&&) noexcept;
+    AudioEngine(AudioEngine&&) = delete;
+    AudioEngine& operator=(AudioEngine&&) = delete;
 
     bool init();
     void shutdown();
@@ -92,7 +93,7 @@ public:
     void play_sfx(SoundEffect sfx, float pan = 0.0f);
 
     MusicTrack get_current_track() const { return current_track_; }
-    AudioMode get_audio_mode() const { return audio_mode_; }
+    AudioMode get_audio_mode() const { return audio_mode_.load(std::memory_order_relaxed); }
     void set_audio_mode(AudioMode mode);
 
     // Audio Architecture & Channel Stealing Toggle
@@ -100,15 +101,15 @@ public:
     bool is_channel_stealing_enabled() const;
 
     // Volume Controls (US-7.2)
-    void set_master_volume(uint8_t vol) { master_volume_ = vol; }
-    void set_bgm_volume(uint8_t vol) { bgm_volume_ = vol; }
-    void set_sfx_volume(uint8_t vol) { sfx_volume_ = vol; }
+    void set_master_volume(uint8_t vol) { master_volume_.store(vol, std::memory_order_relaxed); }
+    void set_bgm_volume(uint8_t vol) { bgm_volume_.store(vol, std::memory_order_relaxed); }
+    void set_sfx_volume(uint8_t vol) { sfx_volume_.store(vol, std::memory_order_relaxed); }
 
     void set_vehicle_ambient(uint8_t vehicle_type);
 
-    uint8_t get_master_volume() const { return master_volume_; }
-    uint8_t get_bgm_volume() const { return bgm_volume_; }
-    uint8_t get_sfx_volume() const { return sfx_volume_; }
+    uint8_t get_master_volume() const { return master_volume_.load(std::memory_order_relaxed); }
+    uint8_t get_bgm_volume() const { return bgm_volume_.load(std::memory_order_relaxed); }
+    uint8_t get_sfx_volume() const { return sfx_volume_.load(std::memory_order_relaxed); }
 
     // Oscilloscope Telemetry
     void get_oscilloscope_samples(float* out_buffer, size_t count) const;
@@ -121,10 +122,10 @@ private:
     std::unique_ptr<AudioSynth> synth_;
 
     MusicTrack current_track_ = MusicTrack::NONE;
-    AudioMode audio_mode_ = AudioMode::ENHANCED_VRC6;
-    uint8_t master_volume_ = 100;
-    uint8_t bgm_volume_ = 100;
-    uint8_t sfx_volume_ = 100;
+    std::atomic<AudioMode> audio_mode_{AudioMode::ENHANCED_VRC6};
+    std::atomic<uint8_t> master_volume_{100};
+    std::atomic<uint8_t> bgm_volume_{100};
+    std::atomic<uint8_t> sfx_volume_{100};
 
     static void audio_callback(void* userdata, uint8_t* stream, int len);
 };

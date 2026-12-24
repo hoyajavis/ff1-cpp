@@ -116,7 +116,8 @@ private:
     void render_puzzle();
     void render_cutscene();
 
-    // Core subsystems
+    // Core subsystems (sys_ declared before audio_ and input_ so SDL_Quit runs last)
+    System sys_;
     DataLoader loader_;
     MapLoader map_loader_;
     ModLoader mod_loader_;
@@ -124,7 +125,6 @@ private:
     AudioEngine audio_;
     CutsceneEngine cutscene_;
     MiniGameEngine minigame_;
-    System sys_;
     Renderer renderer_;
     MapEngine map_engine_;
     BattleEngine battle_engine_;
