@@ -7,8 +7,11 @@
 #include "engine/rng.hpp"
 #include "state/save_system.hpp"
 #include "combat_formulas.hpp"
+#include "battle_types.hpp"
 #include "battle_turn_queue.hpp"
 #include "engine/qol_settings.hpp"
+#include "engine/battle_billboards.hpp"
+#include "engine/battle_fx.hpp"
 #include <vector>
 #include <string>
 #include <array>
@@ -18,105 +21,16 @@ namespace ff1 {
 
 class AudioEngine;
 
-enum class BattleState {
-    SURPRISE_CHECK,
-    HERO_COMMAND_SELECT,
-    TARGET_SELECT,
-    SUBMENU_MAGIC,
-    SUBMENU_ITEM,
-    ROUND_EXECUTION,
-    ACTION_ANIMATION,
-    VICTORY_SUMMARY,
-    LEVEL_UP,
-    GAME_OVER,
-    COMPLETE
-};
+struct BattleVisualState {
+    BattleBillboardManager billboard_mgr;
+    BattleFXManager fx_mgr;
+    int last_anim_timer = -1;
 
-enum class SurpriseType {
-    NORMAL,
-    PREEMPTIVE,
-    AMBUSH
-};
-
-enum class HeroPose {
-    STANDING,
-    STEP_FORWARD,
-    ATTACK_SWING,
-    CAST_SPELL,
-    CROUCH,
-    DEAD
-};
-
-struct ActiveMonster {
-    uint8_t enemy_id = 0;
-    std::string name;
-    uint16_t hp = 0;
-    uint16_t max_hp = 0;
-    uint8_t evade = 0;
-    uint8_t absorb = 0;
-    uint8_t num_hits = 1;
-    uint8_t hit_rate = 0;
-    uint8_t damage = 0;
-    uint8_t crit_rate = 0;
-    uint8_t mag_def = 0;
-    uint8_t morale = 0;
-    uint8_t ai_id = 0;
-    uint8_t category = 0;
-    uint8_t elem_weak = 0;
-    uint8_t elem_resist = 0;
-    uint8_t attack_ailment = 0;
-    uint8_t status_ailments = 0;
-    bool alive = true;
-    bool fled = false;
-    bool fast_buff = false;
-    uint8_t absorb_buff = 0;
-    uint8_t evade_buff = 0;
-    uint8_t damage_buff = 0;
-    uint8_t hit_buff = 0;
-    uint8_t slot_index = 0;
-    uint8_t graphic_index = 0;
-    uint8_t palette_index = 0;
-    uint8_t size_type = 0; // 0=Small (4x4), 1=Large (6x6), 2=Fiend (8x8), 3=Chaos (14x12)
-    int screen_x = 0;
-    int screen_y = 0;
-    uint8_t ai_mag_pos = 0;
-    uint8_t ai_atk_pos = 0;
-};
-
-struct BattleAnimationState {
-    bool active = false;
-    int timer = 0;              // Current animation tick
-    int max_timer = 24;         // Total ticks per action animation
-    ActionType action_type = ActionType::ATTACK;
-    bool is_party_actor = true;
-    size_t actor_idx = 0;
-    size_t target_idx = 0;
-    int damage = 0;
-    int hits = 1;
-    bool is_crit = false;
-    bool is_miss = false;
-    bool is_ineffective = false;
-    bool target_slain = false;
-    uint8_t spell_id = 0;
-    int screen_shake = 0;       // Horizontal pixel shake offset
-    bool defender_flash = false;// Defender sprite flashing
-    bool screen_flash = false;  // Magic screen flash active
-    uint8_t flash_color = 0x30; // NES color for screen flash
-};
-
-struct BattleItemEntry {
-    uint8_t item_id = 0; // 0=Heal, 1=Pure, 2=Soft, 100+w=Weapon, 200+a=Armor
-    std::string name;
-    std::string count_str;
-    uint8_t cast_spell_id = 0xFF;
-};
-
-struct HeroBattleBuffs {
-    int absorb = 0;
-    int evade = 0;
-    int damage = 0;
-    int hit_rate = 0;
-    uint8_t elem_resist = 0;
+    void reset() {
+        billboard_mgr.clear();
+        fx_mgr.clear();
+        last_anim_timer = -1;
+    }
 };
 
 class BattleEngine {
@@ -157,6 +71,7 @@ public:
     bool is_targeting_party() const { return targeting_party_; }
 
     const BattleAnimationState& get_animation_state() const { return anim_state_; }
+    BattleVisualState& get_visual_state() const { return visual_state_; }
     HeroPose get_hero_pose(size_t hero_idx, const GameSaveData& save_data) const;
     const LevelUpStatGains& get_current_level_up() const { return current_level_up_; }
     uint32_t get_reward_exp() const { return reward_exp_; }
@@ -245,13 +160,13 @@ private:
     uint8_t pending_spell_id_ = 0;
     bool targeting_party_ = false;
 
-    std::vector<TurnQueueEntry> turn_queue_;
-    size_t current_queue_idx_ = 0;
+    BattleTurnQueue turn_queue_;
     bool chaos_cur4_used_ = false;
     std::array<bool, 4> party_fast_buff_ = {false, false, false, false};
     std::array<bool, 4> party_defend_buff_ = {false, false, false, false};
     std::array<HeroBattleBuffs, 4> party_buffs_{};
     BattleAnimationState anim_state_;
+    mutable BattleVisualState visual_state_;
 
     // Victory & Rewards
     uint32_t reward_exp_ = 0;

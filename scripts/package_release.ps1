@@ -12,6 +12,9 @@
 #>
 
 param(
+    [string]$BuildDir = "build",
+    [string]$Config = "Release",
+    [string]$DisassemblyDir = "",
     [string]$DistDir = "dist/ff1_v1.0.0_windows_x64",
     [string]$ZipArchive = "dist/ff1_v1.0.0_windows_x64.zip",
     [switch]$SkipBuild = $false
@@ -23,29 +26,30 @@ Write-Host "==========================================================" -Foregro
 Write-Host "  Final Fantasy I (NES C++) - Standalone Release Packager  " -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 
-$RepoRoot = Resolve-Path "$PSScriptRoot/.."
+$RepoRoot = (Resolve-Path "$PSScriptRoot/..").Path
 Set-Location $RepoRoot
-
-# Add compiler tools to PATH if present
-$w64devkit = "d:\Users\hoyaj\Coding\w64devkit\bin"
-if (Test-Path $w64devkit) {
-    $env:PATH = "$w64devkit;" + $env:PATH
-}
 
 # 1. Compile Release Binary
 if (-not $SkipBuild) {
-    Write-Host "[1/6] Building ff1_cpp executable in Release mode..." -ForegroundColor Yellow
-    cmake --build build --config Release --target ff1_cpp
+    if (-not (Test-Path "$BuildDir/CMakeCache.txt")) {
+        Write-Error "Build directory '$BuildDir' is not configured (missing CMakeCache.txt). Configure with CMake first."
+    }
+    Write-Host "[1/6] Building ff1_cpp executable ($Config) in $BuildDir..." -ForegroundColor Yellow
+    cmake --build $BuildDir --config $Config --target ff1_cpp
     if ($LASTEXITCODE -ne 0) {
-        Write-Error "CMake Release build failed with code $LASTEXITCODE"
+        Write-Error "CMake $Config build failed with code $LASTEXITCODE"
     }
 } else {
     Write-Host "[1/6] Skipping build step (-SkipBuild specified)..." -ForegroundColor DarkGray
 }
 
-$ExeSource = "build/ff1_cpp.exe"
-if (-not (Test-Path $ExeSource)) {
-    Write-Error "Cannot find built binary at $ExeSource!"
+$ExeCandidates = @(
+    "$BuildDir/$Config/ff1_cpp.exe",
+    "$BuildDir/ff1_cpp.exe"
+)
+$ExeSource = $ExeCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $ExeSource) {
+    Write-Error "Cannot find built binary in: $($ExeCandidates -join ', ')"
 }
 
 # 2. Setup Staging Output Directory
@@ -61,11 +65,20 @@ Copy-Item $ExeSource -Destination "$DistDir/ff1_cpp.exe" -Force
 
 # 4. Consolidate Runtime Assets into data/
 Write-Host "[4/6] Consolidating Disassembly ROM binaries into ./data/..." -ForegroundColor Yellow
-$DisassemblyDir = Resolve-Path "$RepoRoot/../FF1Disassembly/Final Fantasy Disassembly"
-$BinDir = "$DisassemblyDir/bin"
-
-if (-not (Test-Path $DisassemblyDir)) {
-    Write-Error "Could not locate FF1Disassembly source at $DisassemblyDir"
+if (-not $DisassemblyDir) {
+    $DisasmCandidates = @(
+        (Join-Path $RepoRoot "../FinalFantasyDisassembly_v1_0/Final Fantasy Disassembly"),
+        (Join-Path $RepoRoot "../FF1Disassembly/Final Fantasy Disassembly")
+    )
+    $DisassemblyDir = $DisasmCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+}
+if (-not $DisassemblyDir -or -not (Test-Path $DisassemblyDir)) {
+    Write-Error "Could not locate FF1 disassembly directory. Pass -DisassemblyDir explicitly."
+}
+$DisassemblyDir = (Resolve-Path $DisassemblyDir).Path
+$BinDir = Join-Path $DisassemblyDir "bin"
+if (-not (Test-Path $BinDir)) {
+    Write-Error "Could not locate disassembly bin/ directory at $BinDir"
 }
 
 # Copy CHR and Data banks from root disassembly
@@ -98,19 +111,26 @@ if (Test-Path "ff1_config.dat") {
 
 # 6. Verify Static Binary Dependencies
 Write-Host "[6/6] Verifying static binary dependencies..." -ForegroundColor Yellow
-$objdumpExe = (Get-Command "objdump.exe" -ErrorAction SilentlyContinue)
-if ($objdumpExe) {
-    $dllImports = & objdump.exe -p "$DistDir/ff1_cpp.exe" | Select-String "DLL Name" | ForEach-Object { $_.Line.Trim() }
+$dumpbinExe = Get-Command "dumpbin.exe" -ErrorAction SilentlyContinue
+$objdumpExe = Get-Command "objdump.exe" -ErrorAction SilentlyContinue
+$dllImports = @()
+if ($dumpbinExe) {
+    $dllImports = & $dumpbinExe.Source /dependents "$DistDir/ff1_cpp.exe" |
+        Select-String "\.dll" | ForEach-Object { $_.Line.Trim() }
+} elseif ($objdumpExe) {
+    $dllImports = & $objdumpExe.Source -p "$DistDir/ff1_cpp.exe" |
+        Select-String "DLL Name" | ForEach-Object { $_.Line.Trim() }
+}
+if ($dllImports.Count -gt 0) {
     Write-Host "  Detected DLL Imports:" -ForegroundColor DarkCyan
     foreach ($imp in $dllImports) {
         Write-Host "    $imp" -ForegroundColor DarkGray
     }
-    # Ensure no SDL2.dll or external third-party dependencies are required
-    $missingThirdParty = $dllImports | Where-Object { $_ -match "SDL2\.dll" }
-    if ($missingThirdParty) {
-        Write-Warning "Binary has dynamic SDL2.dll dependency! Standalone execution may require bundling SDL2.dll."
+    $unexpected = $dllImports | Where-Object { $_ -match "SDL2\.dll|libstdc\+\+|libgcc_s|libwinpthread" }
+    if ($unexpected) {
+        Write-Warning "Binary has non-system DLL dependencies: $($unexpected -join ', ')"
     } else {
-        Write-Host "  -> Verified: 100% standalone static binary with 0 external DLL dependencies." -ForegroundColor Green
+        Write-Host "  -> Verified: standalone binary with no third-party DLL dependencies." -ForegroundColor Green
     }
 }
 

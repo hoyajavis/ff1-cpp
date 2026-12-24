@@ -2,6 +2,7 @@
 #include "ui_renderer.hpp"
 #include "menu_renderer.hpp"
 #include "ui/font.hpp"
+#include "ui/hud_widgets.hpp"
 #include "ui/window_box.hpp"
 #include "chr_decoder.hpp"
 #include "core/intro_engine.hpp"
@@ -128,19 +129,6 @@ void IntroRenderer::draw_preset_selection(PixelSurface& surface, const IntroEngi
     }
 }
 
-static std::string format_intro_vol_slider(uint8_t vol) {
-    int bars = (vol + 5) / 10;
-    std::string s = "[";
-    for (int i = 0; i < 10; ++i) {
-        s += (i < bars) ? '|' : ' ';
-    }
-    s += "] ";
-    if (vol < 10) s += "  ";
-    else if (vol < 100) s += " ";
-    s += std::to_string(vol) + "%";
-    return s;
-}
-
 void IntroRenderer::draw_custom_config(PixelSurface& surface, const IntroEngine& intro, const QoLSettings* qol) {
     UIRenderer::clear(surface, 0xFF000000);
 
@@ -158,80 +146,7 @@ void IntroRenderer::draw_custom_config(PixelSurface& surface, const IntroEngine&
     tab_str += (tab == ConfigTab::QOL_UI)   ? ">[QOL]<"      : " [QOL]";
     Font::draw_string(surface, 2, 4, tab_str);
 
-    struct OptEntry {
-        std::string label;
-        std::string val;
-    };
-    std::vector<OptEntry> entries;
-
-    if (tab == ConfigTab::DISPLAY) {
-        std::string crt_str = "< CUSTOM CRT (WARM) >";
-        if (qol) {
-            switch (qol->crt_preset) {
-                case CRTPreset::CRISP_PIXELS_OFF:   crt_str = "< RAW PIXELS (OFF) >"; break;
-                case CRTPreset::CUSTOM_CRT:         crt_str = "< CUSTOM CRT (WARM) >"; break;
-                case CRTPreset::CUSTOM_CRT_CURVED:  crt_str = "< CUSTOM CRT (CURV) >"; break;
-                case CRTPreset::CRT_GEOM:           crt_str = "< CRT-GEOM (ARCADE) >"; break;
-                case CRTPreset::CRT_GEOM_CURVED:    crt_str = "< CRT-GEOM (CURVED) >"; break;
-                case CRTPreset::CRT_LOTTES:         crt_str = "< CRT-LOTTES (TRIN) >"; break;
-                case CRTPreset::CRT_LOTTES_CURVED:  crt_str = "< CRT-LOTTES (CURV) >"; break;
-            }
-        }
-        entries.push_back({"CRT Shader Model", crt_str});
-        entries.push_back({"Widescreen 16:9", (qol && qol->widescreen_canvas_426x240) ? "[ON ]" : "[OFF]"});
-        entries.push_back({"Minimap HUD Overlay", (qol && qol->minimap_overlay_enabled) ? "[ON ]" : "[OFF]"});
-        entries.push_back({"High-Contrast Mode", (qol && qol->high_contrast_ui) ? "[ON ]" : "[OFF]"});
-        entries.push_back({"Screen Shake FX", (qol && qol->screen_shake_enabled) ? "[ON ]" : "[OFF]"});
-    } else if (tab == ConfigTab::AUDIO) {
-        entries.push_back({"Audio Synthesis", (qol && qol->audio_mode == AudioMode::AUTHENTIC_CHIPTUNE) ? "< PURIST 2A03 >" : "< ENHANCED VRC6>"});
-        entries.push_back({"SFX Channel Mode", (qol && qol->authentic_channel_stealing) ? "< PURIST 1987 >" : "< MODERN POLY >"});
-        entries.push_back({"Master Volume", format_intro_vol_slider(qol ? qol->master_volume : 100)});
-        entries.push_back({"BGM Music Volume", format_intro_vol_slider(qol ? qol->bgm_volume : 100)});
-        entries.push_back({"SFX Audio Volume", format_intro_vol_slider(qol ? qol->sfx_volume : 100)});
-    } else if (tab == ConfigTab::GAMEPLAY) {
-        std::string preset_str = "< MODERN ENHANCED >";
-        if (qol) {
-            switch (qol->active_preset) {
-                case GameplayPreset::MODERN_ENHANCED: preset_str = "< MODERN ENHANCED >"; break;
-                case GameplayPreset::PURIST_1987:     preset_str = "< PURIST 1987 NES >"; break;
-                case GameplayPreset::FAST_FORWARD:    preset_str = "< FAST-FORWARD    >"; break;
-                case GameplayPreset::CUSTOM:          preset_str = "< CUSTOM SETTINGS >"; break;
-            }
-        }
-        entries.push_back({"Gameplay Preset", preset_str});
-        entries.push_back({"Smart Retargeting", (qol && qol->retarget_mode == RetargetMode::SMART_RETARGET) ? "[SMART]" : "[INEFF]"});
-        entries.push_back({"Turbo Fast-Forward", (qol && qol->turbo_fast_forward) ? "[ON ]" : "[OFF]"});
-        entries.push_back({"Auto-Battle Repeat", (qol && qol->auto_battle_repeat_turn) ? "[ON ]" : "[OFF]"});
-        entries.push_back({"B-Dash Sprint Run", (qol && qol->enable_dash_sprint) ? "[ON ]" : "[OFF]"});
-        entries.push_back({"Fix NES Spell Bugs", (qol && qol->fix_nes_spell_bugs) ? "[ON ]" : "[OFF]"});
-    } else if (tab == ConfigTab::QOL_UI) {
-        entries.push_back({"Shop Quantity Slider", (qol && qol->bulk_shop_purchase) ? "[ON ]" : "[OFF]"});
-        entries.push_back({"One-Touch Restock", (qol && qol->quick_restock_shortcut) ? "[ON ]" : "[OFF]"});
-        entries.push_back({"One-Touch Triage", (qol && qol->one_touch_party_triage) ? "[ON ]" : "[OFF]"});
-        entries.push_back({"Active Buff Auras", (qol && qol->show_active_buff_auras) ? "[ON ]" : "[OFF]"});
-        entries.push_back({"Inline Spell MP", (qol && qol->inline_spell_mp_counters) ? "[ON ]" : "[OFF]"});
-        entries.push_back({"Shop Equip Preview", (qol && qol->shop_equip_preview) ? "[ON ]" : "[OFF]"});
-        entries.push_back({"Spike Tile Cues", (qol && qol->spike_tile_subtle_cues) ? "[ON ]" : "[OFF]"});
-        entries.push_back({"Exit Confirmation", (qol && qol->dungeon_exit_prompt) ? "[ON ]" : "[OFF]"});
-        std::string prompt_style = "[XBOX]";
-        if (qol) {
-            switch (qol->controller_prompt_style) {
-                case ControllerPromptStyle::XBOX: prompt_style = "[XBOX]"; break;
-                case ControllerPromptStyle::PLAYSTATION: prompt_style = "[PS]"; break;
-                case ControllerPromptStyle::NINTENDO: prompt_style = "[NINTENDO]"; break;
-            }
-        }
-        entries.push_back({"Button Prompts", prompt_style});
-        std::string quicksave_str = "[SUSPEND]";
-        if (qol) {
-            switch (qol->quicksave_mode) {
-                case QuicksaveMode::SUSPEND: quicksave_str = "[SUSPEND]"; break;
-                case QuicksaveMode::PERSISTENT: quicksave_str = "[PERSIST]"; break;
-                case QuicksaveMode::OFF: quicksave_str = "[OFF]"; break;
-            }
-        }
-        entries.push_back({"Quicksave Mode", quicksave_str});
-    }
+    auto entries = hud_widgets::build_config_entries(tab, qol, false);
 
     int y_start = (entries.size() <= 6) ? 7 : (entries.size() >= 9 ? 5 : 6);
     int y_spacing = (entries.size() <= 6) ? 3 : 2;

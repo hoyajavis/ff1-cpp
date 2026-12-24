@@ -1,4 +1,5 @@
 #include "cutscene_engine.hpp"
+#include <algorithm>
 
 namespace ff1 {
 
@@ -39,7 +40,7 @@ void CutsceneEngine::update() {
     if (!playing_) return;
     frame_counter_++;
     int max_frames = (active_type_ == CutsceneType::ENDING_CREDITS) ? 700 : 300;
-    if (frame_counter_ > max_frames) {
+    if (frame_counter_ >= max_frames) {
         end_cutscene();
     }
 }
@@ -53,7 +54,7 @@ void CutsceneEngine::end_cutscene() {
 
 std::string CutsceneEngine::get_current_subtitle() const {
     if (!playing_ || subtitles_.empty()) return "";
-    size_t idx = (frame_counter_ / 100) % subtitles_.size();
+    size_t idx = std::min<size_t>(frame_counter_ / 100, subtitles_.size() - 1);
     return subtitles_[idx];
 }
 

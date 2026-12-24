@@ -158,6 +158,8 @@ private:
     std::vector<TeleportEntry> teleports_;
 
     void setup_map_npcs(uint8_t map_id, const GameSaveData* save = nullptr);
+    bool get_standard_tile_props(uint8_t tile, uint8_t& out_prop0, uint8_t& out_prop1, uint8_t* out_tileset_id = nullptr) const;
+    static void direction_delta(Direction dir, int& dx, int& dy);
 };
 
 } // namespace ff1

@@ -21,7 +21,11 @@ Thumbs.db
 # Save files & tests
 *.sav
 *.dat
+*.tmp
 test_endgame_save.bin
+
+# CMake local presets
+CMakeUserPresets.json
 
 # Distribution bundles
 dist/

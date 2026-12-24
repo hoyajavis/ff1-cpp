@@ -79,10 +79,10 @@ A complete, modern **C++20** port of **Final Fantasy I (NES)** engineered from t
 ```
 ff1-cpp/
 ├── CMakeLists.txt                 # Modern C++20 CMake build configuration & SDL2 FetchContent setup
+├── CMakePresets.json              # Ninja Debug / Release / ASan configure, build, and test presets
 ├── README.md                      # Comprehensive project documentation
-├── ROADMAP.md                     # Phased completion roadmap & technical specifications
-├── CODE_REVIEW.md                 # Senior C++ architecture review & refactoring roadmap
-├── lessons.md                     # In-depth technical reference & disassembly lessons learned
+├── CONTROLS.md                    # Complete keyboard & gamepad input reference
+├── docs/                          # Roadmap, specs, spell/SFX references, architecture lessons & audit
 ├── src/
 │   ├── main.cpp                   # Main game entry point & 60 FPS event loop
 │   ├── data/
@@ -103,7 +103,10 @@ ff1-cpp/
 │   │   ├── ui_renderer.hpp / .cpp # Primitive drawing, dialogue boxes & font windows
 │   │   ├── map_renderer.hpp / .cpp# Overworld & standard map tiles, player/vehicle & NPC sprites
 │   │   ├── battle_renderer.hpp/.cpp# Backdrops, Small/Large/Fiend/Chaos monsters, spells & battle HUD
-│   │   ├── menu_renderer.hpp/.cpp # Field menus, shop UI, equipment, magic matrix, world minimap
+│   │   ├── menu_renderer.hpp/.cpp # Main, item, equip, magic, status & bestiary screens
+│   │   ├── menu_world_renderer.cpp# Title banner & authentic Bank 09 world map cartography
+│   │   ├── menu_shop_renderer.cpp # Shop, Inn, Clinic & spell assignment panels
+│   │   ├── config_renderer.cpp    # Tabbed configuration screen renderer
 │   │   ├── intro_renderer.hpp/.cpp# Title screen, intro crawl, 2x2 party creation & virtual keyboard
 │   │   ├── cutscene_renderer.hpp/.cpp# Opening bridge, airship rising, 15-puzzle, ending credits
 │   │   ├── audio_engine.hpp / .cpp# Music tracks and SFX trigger engine (Rule of Five)
@@ -112,19 +115,25 @@ ff1-cpp/
 │   │   └── rng.hpp / .cpp         # NES 256-byte lookup RNG sequence ($F100/$FCF1) with span safety
 │   ├── state/
 │   │   ├── game_state.hpp         # Game RAM/SRAM state representation
-│   │   └── save_system.hpp / .cpp # Portable little-endian binary stream save system (v1)
+│   │   └── save_system.hpp / .cpp # Portable little-endian binary stream save system (v4, CRC32, atomic)
 │   ├── core/
 │   │   ├── game_app.hpp / .cpp    # Application shell, scene state machine & engine coordinator
 │   │   ├── combat_formulas.hpp/.cpp# Pure combat math, physical/magic hit/damage calculations & level-ups
 │   │   ├── battle_ai.hpp / .cpp   # Enemy AI decision scripts, special skills, morale checks & Chaos CUR4
 │   │   ├── battle_turn_queue.hpp/.cpp# Dynamic initiative generation, priority queue sorting & turn iteration
-│   │   ├── battle_engine.hpp / .cpp# Focused combat controller, player command entry, animation coordinator & HUD
+│   │   ├── battle_types.hpp       # Shared battle enums, ActiveMonster & animation state types
+│   │   ├── battle_engine.hpp / .cpp# Core combat controller, turn orchestration & rewards
+│   │   ├── battle_formation.cpp   # Formation spawning, coordinates & backdrop setup
+│   │   ├── battle_menu.cpp        # Interactive combat input & battle item list
+│   │   ├── battle_actions.cpp     # Physical attacks, defend, item invocations & run
+│   │   ├── battle_magic.cpp       # Player magic & monster skill execution
 │   │   ├── map_engine.hpp / .cpp  # Focused map grid manager, vehicle collision, hazard damage & NPC wandering
 │   │   ├── quest_engine.hpp / .cpp# 208-entry jump table, 41 TalkHandlers, boss events & chest looting
 │   │   ├── teleport_resolver.hpp/.cpp# ROM overworld entrances, dungeon stairs, door transitions & warp stacks
 │   │   ├── dialogue_engine.hpp/.cpp# 4-line 26-char word wrapping & dialogue box page advancement
 │   │   ├── equipment_manager.hpp/.cpp# Equipment equipping, trading, dropping & stat recalculations
-│   │   ├── shop_engine.hpp / .cpp # Shop modal state machine (Buy/Sell/Inn/Clinic/Caravan) & pricing
+│   │   ├── shop_engine.hpp / .cpp # Shop modal state machine (Buy/Sell/Inn/Clinic/Caravan)
+│   │   ├── shop_transactions.cpp  # Shop pricing tables & static transaction helpers
 │   │   ├── camping_system.hpp / .cpp# Consumables (Potions, Pure), Tents/Cabins/Houses & field magic
 │   │   ├── menu_engine.hpp / .cpp # Focused menu state controller, cursors, lineup swaps & class promotions
 │   │   ├── intro_engine.hpp / .cpp# Opening story, Title Screen, 2x2 Party Creation & Virtual Keyboard engine
@@ -133,9 +142,10 @@ ff1-cpp/
 │   └── ui/
 │       ├── pixel_surface.hpp      # Lightweight non-owning 2D raster surface view (std::span<uint32_t>)
 │       ├── window_box.hpp / .cpp  # Classic NES border box window renderer
-│       └── font.hpp / .cpp        # 8x8 font character drawing
+│       ├── font.hpp / .cpp        # 8x8 font character drawing
+│       └── hud_widgets.hpp / .cpp # Shared HP/status badges, MP pips, volume sliders & config entries
 └── tests/
-    └── test_loader.cpp            # Comprehensive 56-test automated verification suite (CTest integrated)
+    └── test_*.cpp                 # 38-suite CTest verification harness (always-on FF1_ASSERT)
 ```
 
 ---
@@ -175,15 +185,19 @@ ff1-cpp/
 | **SPACE / RETURN / Z** | Confirm / Talk / Loot Chest / Advance Multi-Page Dialogue / Attack | General / Menus / Combat |
 | **BACKSPACE / ESC / X** | Cancel / Backtrack Party Member / Exit Sub-Menu | Menus / Combat |
 | **L** | Land Airship (Flat Grasslands Only) | Aboard Airship on Overworld |
-| **M / TAB** | Toggle Field Menu (Items, Equipment, Magic, Status, Config, Save) | Overworld & Towns |
+| **M / Gamepad Start / Y** | Toggle Field Menu (Items, Equipment, Magic, Status, Bestiary, Config, Save) | Overworld & Towns |
+| **TAB / Gamepad RB** | Turbo Fast-Forward (3x) when held / Cycle Tabs (`SELECT`) | Global / Menus |
 | **N / Gamepad Back** | Toggle Quick HUD Mini-Map Overlay | Overworld & Dungeons |
-| **B + SELECT / Space** | Authentic NES Full Cartography World Map | Overworld Field |
-| **F5** | Quicksave (Suspend bookmark in Modern mode) | Field (Overworld & Dungeons) |
+| **B** | Dash Sprint (held) / Full Cartography Map modifier (`B + Space/RShift/Select`) | Overworld & Dungeons |
+| **H / Gamepad X** | One-Touch Party Triage (Auto-Heal) | Field |
+| **R / Gamepad Y** | Auto-Battle Repeat Turn | Combat |
+| **F5** | Quicksave (`quicksave.sav` suspend/persistent bookmark) | Field (Overworld & Dungeons) |
+| **F7** | Cycle CRT Shader Preset | Global |
+| **F9** | Trigger Area Monster Battle Simulation | Overworld & Dungeons |
 | **P** | Trigger Secret 15-Puzzle Mini-Game | Aboard Ship |
-| **B** | Trigger Area Monster Battle Simulation | Overworld & Dungeons |
 | **C** | Trigger Opening Conelia Bridge Cutscene | Field |
 | **T** | Warm Reset to Title Screen | General |
-| **ESC** | Exit Application | Global |
+| **ESC** | Close active menu (`CANCEL`), or Exit Application on unobstructed Field | Field / Menus |
 
 ---
 
@@ -240,18 +254,19 @@ Coding/
 
 - **Launch the Game Engine**:
   ```cmd
-  .\build\ff1_cpp.exe
+  .\build-release\ff1_cpp.exe
   ```
+  *(On multi-config Visual Studio generators, use `.\build\Release\ff1_cpp.exe`.)*
 
 - **Run Automated Verification Tests**:
   ```cmd
-  .\build\test_loader.exe
-  .\build\test_world_map_cartography.exe
+  .\build-release\test_loader.exe
+  .\build-release\test_world_map_cartography.exe
   ```
 
-- **Run Full CTest Suite (All 35 Test Suites, 100% Pass)**:
+- **Run Full CTest Suite (All 38 Test Suites, 100% Pass)**:
   ```cmd
-  ctest --test-dir build --output-on-failure
+  ctest --preset release
   ```
 
 ---

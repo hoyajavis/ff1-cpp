@@ -75,6 +75,9 @@ public:
     static bool check_chest_interaction(MapChest& chest, GameSaveData& save_data, const DataLoader& loader, std::string& out_message);
     static bool check_chest_interaction(MapChest& chest, GameSaveData& save_data, std::string& out_message);
     static QuestEventResult check_event_triggers(uint8_t current_map_id, MapType map_type, GameSaveData& save_data);
+
+private:
+    static bool check_chest_interaction_impl(MapChest& chest, GameSaveData& save_data, const DataLoader* loader, std::string& out_message);
 };
 
 } // namespace ff1

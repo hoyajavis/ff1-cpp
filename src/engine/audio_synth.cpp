@@ -262,7 +262,8 @@ void AudioSynth::play_track(uint8_t track_id) {
 }
 
 void AudioSynth::stop_track() {
-    track_playing_ = false;
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    track_playing_.store(false, std::memory_order_relaxed);
     current_track_id_ = 0;
     sq1_.gate = false;
     sq1_.volume = 0.0f;
@@ -411,7 +412,7 @@ void AudioSynth::trigger_sfx(SoundEffect sfx, float pan) {
     sfx_state_.r400E = 0;
     sfx_state_.noise_vol = 0.0f;
     sfx_state_.noise_decay = 0.0f;
-    sfx_state_.noise_steps.clear();
+    sfx_state_.noise_step_count = 0;
     sfx_state_.current_step_idx = 0;
     sfx_state_.step_frame_counter = 0;
 
@@ -546,11 +547,10 @@ void AudioSynth::trigger_sfx(SoundEffect sfx, float pan) {
             sfx_state_.r4004 = 0x00; // Silenced Square 2
             sfx_state_.r4005 = 0x00;
             sfx_state_.timer_period = 0;
-            sfx_state_.noise_steps = {
-                { 0x07, 0x0F, 3 },
-                { 0x0C, 0x0F, 5 },
-                { 0x07, 0x0F, 4 }
-            };
+            sfx_state_.noise_steps[0] = { 0x07, 0x0F, 3 };
+            sfx_state_.noise_steps[1] = { 0x0C, 0x0F, 5 };
+            sfx_state_.noise_steps[2] = { 0x07, 0x0F, 4 };
+            sfx_state_.noise_step_count = 3;
             sfx_state_.current_step_idx = 0;
             sfx_state_.step_frame_counter = 0;
             sfx_state_.r400C = 0x0F;
@@ -571,11 +571,10 @@ void AudioSynth::trigger_sfx(SoundEffect sfx, float pan) {
             sfx_state_.r4004 = 0x00; // Silenced Square 2
             sfx_state_.r4005 = 0x00;
             sfx_state_.timer_period = 0;
-            sfx_state_.noise_steps = {
-                { 0x0E, 0x0F, 3 },
-                { 0x0A, 0x0F, 6 },
-                { 0x04, 0x0F, 6 }
-            };
+            sfx_state_.noise_steps[0] = { 0x0E, 0x0F, 3 };
+            sfx_state_.noise_steps[1] = { 0x0A, 0x0F, 6 };
+            sfx_state_.noise_steps[2] = { 0x04, 0x0F, 6 };
+            sfx_state_.noise_step_count = 3;
             sfx_state_.current_step_idx = 0;
             sfx_state_.step_frame_counter = 0;
             sfx_state_.r400C = 0x0F;
@@ -590,11 +589,10 @@ void AudioSynth::trigger_sfx(SoundEffect sfx, float pan) {
             sfx_state_.r4004 = 0x00;
             sfx_state_.r4005 = 0x00;
             sfx_state_.timer_period = 0;
-            sfx_state_.noise_steps = {
-                { 0x0E, 0x0F, 4 },
-                { 0x0B, 0x0F, 6 },
-                { 0x05, 0x0F, 8 }
-            };
+            sfx_state_.noise_steps[0] = { 0x0E, 0x0F, 4 };
+            sfx_state_.noise_steps[1] = { 0x0B, 0x0F, 6 };
+            sfx_state_.noise_steps[2] = { 0x05, 0x0F, 8 };
+            sfx_state_.noise_step_count = 3;
             sfx_state_.current_step_idx = 0;
             sfx_state_.step_frame_counter = 0;
             sfx_state_.r400C = 0x0F;
@@ -704,7 +702,7 @@ void AudioSynth::trigger_sfx(SoundEffect sfx, float pan) {
     sfx_pulse_.phase_accum = 0;
 
     // Set APU Noise hardware state (multi-stage sequence or static)
-    if (!sfx_state_.noise_steps.empty()) {
+    if (sfx_state_.noise_step_count > 0) {
         uint8_t noise_idx = sfx_state_.noise_steps[0].noise_period_idx & 0x0F;
         uint16_t noise_period = NES_NOISE_PERIODS[noise_idx];
         sfx_noise_.frequency = CPU_CLOCK / static_cast<float>(noise_period);
@@ -741,7 +739,7 @@ void AudioSynth::update_sfx_frame(AudioMode mode) {
     sfx_state_.frame_counter++;
     if (sfx_state_.frame_counter >= sfx_state_.duration_frames) {
         sfx_state_.active = false;
-        sfx_state_.noise_steps.clear();
+        sfx_state_.noise_step_count = 0;
         sfx_state_.sweep.mute = false;
         sfx_pulse_.volume = 0.0f;
         sfx_noise_.volume = 0.0f;
@@ -769,13 +767,13 @@ void AudioSynth::update_sfx_frame(AudioMode mode) {
     }
 
     // Advance multi-stage noise sequence (e.g. Battle Attack, Enemy Hit, Critical Hit)
-    if (!sfx_state_.noise_steps.empty() && sfx_state_.current_step_idx < sfx_state_.noise_steps.size()) {
+    if (sfx_state_.noise_step_count > 0 && sfx_state_.current_step_idx < sfx_state_.noise_step_count) {
         sfx_state_.step_frame_counter++;
         const auto& step = sfx_state_.noise_steps[sfx_state_.current_step_idx];
         if (sfx_state_.step_frame_counter >= step.frame_count) {
             sfx_state_.step_frame_counter = 0;
             sfx_state_.current_step_idx++;
-            if (sfx_state_.current_step_idx < sfx_state_.noise_steps.size()) {
+            if (sfx_state_.current_step_idx < sfx_state_.noise_step_count) {
                 const auto& next_step = sfx_state_.noise_steps[sfx_state_.current_step_idx];
                 uint16_t noise_period = NES_NOISE_PERIODS[next_step.noise_period_idx & 0x0F];
                 sfx_noise_.frequency = CPU_CLOCK / static_cast<float>(noise_period);
@@ -994,7 +992,7 @@ void AudioSynth::generate_samples(
         if (!sq2_stolen && sq2_.enabled && sq2_.gate && sq2_.phase_step > 0) {
             sq2_.phase_accum += sq2_.phase_step;
             int step = (sq2_.phase_accum >> 29) & 7;
-            sq2_sample = (sq2_.duty == 0 ? (DUTY_TABLE[0][step] ? 1.0f : -1.0f) : (DUTY_TABLE[1][step] ? 1.0f : -1.0f)) * sq2_.volume;
+            sq2_sample = (DUTY_TABLE[sq2_.duty & 3][step] ? 1.0f : -1.0f) * sq2_.volume;
         }
 
         // --- 3. Triangle Channel ---
@@ -1007,7 +1005,7 @@ void AudioSynth::generate_samples(
 
         // --- 4. Enhanced VRC6 Sawtooth Channel ---
         float saw_sample = 0.0f;
-        if (mode == AudioMode::ENHANCED_VRC6 && tri_.gate && sq2_.phase_step > 0) {
+        if (mode == AudioMode::ENHANCED_VRC6 && sq2_.gate && !sq2_stolen && sq2_.phase_step > 0) {
             float saw_phase_f = static_cast<float>(sq2_.phase_accum) / 4294967296.0f;
             saw_sample = (saw_phase_f * 2.0f - 1.0f) * 0.18f;
         }

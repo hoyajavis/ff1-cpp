@@ -56,6 +56,9 @@ The foundational phase brought the disassembly into full functional equivalence 
 | **P15** | **Title Screen & Party Creation** | 2x2 character matrix, job sprite walk cycles, virtual keyboard | ✅ Completed |
 | **P16** | **Field Menu & Sub-Screens** | 4-Orb HUD, 8-tier magic matrix, EQUIP/TRADE/DROP, STATUS | ✅ Completed |
 | **P17** | **Shop & Town Service Flows** | Weapon/Armor/Magic shops, counter barriers, Inn/Clinic save | ✅ Completed |
+| **P18** | **Battle Turn & Combat Narrative** | Step-forward lineup, multi-hit narrative log, level-up popup | ✅ Completed |
+| **P19** | **Airship Flight & Four Fiends** | Floater raising, global flight, Kary/Kraken/Tiamat, 4 Orbs | ✅ Completed |
+| **P20** | **Temple of Fiends Past & Chaos** | 2000-year time warp, 4 Fiends rematch, Chaos boss, Epilogue | ✅ Completed |
 
 ---
 
@@ -91,7 +94,7 @@ Structured as Agile Epics, eliminating historical hardware friction while preser
 ### Epic 5: Exploration, Navigation & World State (`WORLD`) — [100% COMPLETE]
 * **US-5.1 (Expanded Viewport & Dash Sprint)**: Smooth 8-way movement; hold B-button dash sprint ($2\times$ traversal velocity). *(Verified via `test_sprint6_world_qol`)*
 * **US-5.2 (Quick HUD Mini-Map Radar)**: Non-intrusive 64x64 radar overlay in top-right of 4:3 field or 16:9 margin; toggled via `N` or Controller `Back` tap. *(Verified via `test_world_map_cartography`)*
-* **US-5.3 (Field Suspend Quicksave)**: One-time suspend save (`ff1_suspend.sav`) via `F5` hotkey; deletes upon resumption to prevent save-scumming. *(Verified via `test_quicksave_system`)*
+* **US-5.3 (Field Suspend Quicksave)**: One-time suspend save (`quicksave.sav`) via `F5` hotkey; deletes upon resumption to prevent save-scumming. *(Verified via `test_quicksave_system`)*
 * **US-5.4 (Dynamic NPC World Simulation)**: Disassembly-faithful stationary vs. wandering NPC classification (`flags & 0x40`), collision boundaries, and talk facing. *(Verified via `test_phase2_npc_simulation`)*
 * **US-5.5 (Dual-Mode World Map & Authentic Cartography)**: Full-screen cartography map (`B + SELECT` or Menu `WORLD MAP`) with authentic Bank 09 ROM assets (`minimap_title.chr`, `minimap_decor.chr`, `minimap_nt.nam`, `minimap_sprite.chr`), 4-way mirrored dragon crests, gothic banner, 128x128 map downscaling, pulsing beacons, blinking player crosshair, vehicle markers, and coordinates/orbs telemetry. *(Verified via `test_world_map_cartography`)*
 
@@ -110,7 +113,7 @@ Structured as Agile Epics, eliminating historical hardware friction while preser
 * **US-7.4 (Clinic "Revive All" & Inn Consolidation)**: One-click revival of all fallen heroes with aggregate cost; Inn full-heal + save + spell prep prompt. *(Verified via `test_shop_bulk_and_clinic`)*
 * **US-7.5 (Inn Spell Assignment Screen)**: Visual grid for assigning unassigned party spell copies post-rest. *(Verified via `test_subsystem_integration`)*
 
-### Epic 8: Title Screen & Onboarding Experience Modernization (`TITLE-UX`)
+### Epic 8: Title Screen & Onboarding Experience Modernization (`TITLE-UX`) — [100% COMPLETE]
 * **US-8.1 (Intelligent Cursor Default & Feedback)**: Defaults cursor to `CONTINUE` when save exists; audio/visual toast if continue attempted with no save data. *(Completed ✅)*
 * **US-8.2 (Interactive Save Data Preview Card)**: Hovering over `CONTINUE` renders party class badges, average level, location, GP, orbs, and save-type badge (`[SUSPEND BOOKMARK]` vs `[SAVED AT INN]`). *(Completed ✅)*
 * **US-8.3 (Direct Title Screen Config Access)**: Dedicated `SETTINGS` option opens full 4-tab configuration menu without needing to load in-game; integrates Respond Rate / message speed. *(Completed ✅)*
@@ -179,8 +182,8 @@ gantt
 
 Detailed specifications and architectural guides are organized in the `docs/` directory:
 
-- [Quality-of-Life Specification (`QOL_SPECIFICATION.md`)](file:///d:/Users/hoyaj/Coding/NES/ff1-cpp/docs/QOL_SPECIFICATION.md) — Complete PRD, master presets, and `QoLSettings` schema.
-- [Spell Encyclopedia & Reference (`SPELLS_REFERENCE.md`)](file:///d:/Users/hoyaj/Coding/NES/ff1-cpp/docs/SPELLS_REFERENCE.md) — 64-spell encyclopedia and combat relic invocations.
-- [Sound Effects & APU Reference (`SFX_REFERENCE.md`)](file:///d:/Users/hoyaj/Coding/NES/ff1-cpp/docs/SFX_REFERENCE.md) — Sound effects ROM addresses and disassembly cross-reference.
-- [Engine Architecture & Lessons Learned (`ARCHITECTURE_LESSONS.md`)](file:///d:/Users/hoyaj/Coding/NES/ff1-cpp/docs/ARCHITECTURE_LESSONS.md) — Deep architectural patterns, memory ownership, and diagnostic checklists.
-- [Controls Manual (`../CONTROLS.md`)](file:///d:/Users/hoyaj/Coding/NES/ff1-cpp/CONTROLS.md) — Complete keyboard and gamepad input mapping.
+- [Quality-of-Life Specification (`QOL_SPECIFICATION.md`)](QOL_SPECIFICATION.md) — Complete PRD, master presets, and `QoLSettings` schema.
+- [Spell Encyclopedia & Reference (`SPELLS_REFERENCE.md`)](SPELLS_REFERENCE.md) — 64-spell encyclopedia and combat relic invocations.
+- [Sound Effects & APU Reference (`SFX_REFERENCE.md`)](SFX_REFERENCE.md) — Sound effects ROM addresses and disassembly cross-reference.
+- [Engine Architecture & Lessons Learned (`ARCHITECTURE_LESSONS.md`)](ARCHITECTURE_LESSONS.md) — Deep architectural patterns, memory ownership, and diagnostic checklists.
+- [Controls Manual (`../CONTROLS.md`)](../CONTROLS.md) — Complete keyboard and gamepad input mapping.

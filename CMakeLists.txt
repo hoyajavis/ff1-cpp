@@ -92,6 +92,9 @@ set(FF1_CORE_SOURCES
     src/engine/battle_fx.cpp
     src/engine/menu_renderer.hpp
     src/engine/menu_renderer.cpp
+    src/engine/menu_world_renderer.cpp
+    src/engine/menu_shop_renderer.cpp
+    src/engine/config_renderer.cpp
     src/engine/intro_renderer.hpp
     src/engine/intro_renderer.cpp
     src/engine/cutscene_renderer.hpp
@@ -116,6 +119,8 @@ set(FF1_CORE_SOURCES
     src/ui/window_box.cpp
     src/ui/font.hpp
     src/ui/font.cpp
+    src/ui/hud_widgets.hpp
+    src/ui/hud_widgets.cpp
     
     # Core Gameplay Engines & Application Shell
     src/core/game_app.hpp
@@ -126,8 +131,13 @@ set(FF1_CORE_SOURCES
     src/core/battle_ai.cpp
     src/core/battle_turn_queue.hpp
     src/core/battle_turn_queue.cpp
+    src/core/battle_types.hpp
     src/core/battle_engine.hpp
     src/core/battle_engine.cpp
+    src/core/battle_formation.cpp
+    src/core/battle_menu.cpp
+    src/core/battle_actions.cpp
+    src/core/battle_magic.cpp
     src/core/map_engine.hpp
     src/core/map_engine.cpp
     src/core/dialogue_engine.hpp
@@ -143,6 +153,7 @@ set(FF1_CORE_SOURCES
     src/core/triage_helper.hpp
     src/core/shop_engine.hpp
     src/core/shop_engine.cpp
+    src/core/shop_transactions.cpp
     src/core/spell_inventory.hpp
     src/core/spell_inventory.cpp
     src/core/menu_engine.hpp
@@ -238,4 +249,5 @@ if(FF1_ENABLE_TESTS)
     ff1_add_test(test_world_map_cartography)
     ff1_add_test(test_phase1_safety_and_persistence)
     ff1_add_test(test_phase2_gameplay_integrity)
+    ff1_add_test(test_phase3_architecture_and_hygiene)
 endif()

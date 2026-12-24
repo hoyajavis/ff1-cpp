@@ -7,8 +7,8 @@
 This document serves as the comprehensive engineering roadmap and complete reference specification for the **Magic & Spell Pipeline** in the Final Fantasy I C++ port.
 
 The spell pipeline spans several interconnected subsystems:
-1. **Magic Data & Properties** (`0C_9080_magicdata.bin`): 64 spells (32 White Magic, 32 Black Magic across 8 tiers).
-2. **Shop & Learning Subsystem** (`MenuEngine::handle_shop_input`): Purchasing, spell slot allocation (max 3 spells per tier), class permissions, and spell forgetting.
+1. **Magic Data & Properties** (`0C_81E0_magicdata.bin`): 64 spells (32 White Magic, 32 Black Magic across 8 tiers).
+2. **Shop & Learning Subsystem** (`ShopEngine::handle_shop_input`): Purchasing, spell slot allocation (max 3 spells per tier), class permissions, and spell forgetting.
 3. **Field Magic System** (`CampingSystem::cast_field_spell`): Out-of-combat HP recovery, status restoration, and dungeon navigation.
 4. **Active Combat Magic Engine** (`BattleEngine::execute_magic`): Initiative, MP deduction, elemental affinity, magic defense saves, single vs multi-target routing, and visual/audio playback.
 5. **Combat-Usable Equipment Spell Casting** (`BattleEngine::execute_item_use`): Weapons and armors that evoke infinite-use magic charges when selected from the battle `ITEM` command.

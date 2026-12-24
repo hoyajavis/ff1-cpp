@@ -22,4 +22,4 @@ Welcome to the technical documentation repository for the **Final Fantasy I C++ 
 
 - **Getting Started & Building:** See the root [README.md](../README.md).
 - **Controls & Keybindings:** See [CONTROLS.md](../CONTROLS.md).
-- **Automated Verification:** Run `ctest --test-dir build --output-on-failure` (35 test suites, 100% pass rate).
+- **Automated Verification:** Run `ctest --preset release` (38 test suites, 100% pass rate).

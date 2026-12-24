@@ -17,14 +17,14 @@ The engine supports full simultaneous **Keyboard** and **DirectInput / XInput Ga
 | **Move Left** | `A` or `Left Arrow` | `D-Pad Left` / `Left Stick Left` | `D-Pad Left` / `L-Stick Left` | `D-Pad Left` / `L-Stick Left` |
 | **Move Right** | `D` or `Right Arrow` | `D-Pad Right` / `Left Stick Right` | `D-Pad Right` / `L-Stick Right` | `D-Pad Right` / `L-Stick Right` |
 | **Confirm / Talk / Inspect** | `Space` / `Enter` / `Z` | `A` Button | `Cross (X)` Button | `B` Button |
-| **Cancel / Back / Dash** | `Escape` / `X` / `B` | `B` Button | `Circle` Button | `A` Button |
-| **Main Menu / Pause** | `M` / `Tab` | `Start` / `Menu` | `Options` | `+` Button |
+| **Cancel / Back** | `Escape` / `Backspace` / `Delete` / `X` | `B` Button | `Circle` Button | `A` Button |
+| **Main Menu / Pause** | `M` | `Start` / `Menu` | `Options` | `+` Button |
+| **Turbo Fast-Forward (3x) / Select** | `Tab` | `RB` / `Back` | `R1` / `Share` | `R` / `-` |
 | **Quick HUD Mini-Map (Toggle)** | `N` | `Back` / `View` (Tap) | `Touchpad` / `Share` | `-` Button |
 | **Full Cartography Map** | Hold `B` + `Space` / `RShift` | Hold `B` + `Back` | Hold `Circle` + `Touchpad` | Hold `A` + `-` Button |
-| **Field Quicksave (Hotkey)** | `F5` | — | — | — |
-| **Equip / Spell Tag Quick Action** | `E` | `X` Button | `Square` Button | `Y` Button |
-| **One-Touch Party Triage (Auto-Heal)** | `H` | `Y` Button | `Triangle` Button | `X` Button |
-| **Dash Sprint (Hold while moving)** | `Left Shift` / `Right Shift` | Hold `B` Button | Hold `Circle` Button | Hold `A` Button |
+| **Field Quicksave (Hotkey)** | `F5` (`quicksave.sav`) | — | — | — |
+| **One-Touch Party Triage (Auto-Heal)** | `H` | `X` Button | `Square` Button | `Y` Button |
+| **Dash Sprint (Hold while moving)** | `B` / `Left Shift` / `Right Shift` | Hold `B` Button | Hold `Circle` Button | Hold `A` Button |
 
 ---
 
@@ -54,7 +54,7 @@ When entering battle, the 4 party members choose actions in formation order:
 
 ### Battle Shortcuts & Quality-of-Life Controls
 - **Auto-Battle Repeat Turn (`R`)**: Repeats all party actions chosen in the prior combat round, expediting routine encounters.
-- **Turbo Fast-Forward (`F` / Right Bumper)**: Speeds up combat animations and message ticks by 2x or 4x.
+- **Turbo Fast-Forward (`Tab` / Right Bumper)**: Speeds up combat animations and message ticks by `3x`.
 - **Smart Retargeting**: In Modern Enhanced mode, attacks targeting monsters that are slain before the hero strikes automatically redirect to the next living foe, preventing "Ineffective!" wasted attacks.
 
 ---
@@ -79,11 +79,15 @@ When entering battle, the 4 party members choose actions in formation order:
 
 | Hotkey | Description |
 | :--- | :--- |
+| `F5` | Quicksave (`quicksave.sav`) |
+| `F7` | Cycle CRT Shader Preset |
+| `F9` | Trigger Area Monster Battle Simulation |
+| `L` | Land Airship (Flat Grasslands Only) |
 | `T` | Reset to Title Screen |
 | `P` | Trigger 15-Puzzle Mini-Game (Easter egg mini-game from ship) |
 | `C` | Replay Opening Bridge Cutscene |
 | `M` | Open Field Pause Menu |
-| `Escape` | Close active sub-menu or exit game |
+| `Escape` | Close active sub-menu (`CANCEL`), or exit game on unobstructed Field |
 
 ---
 

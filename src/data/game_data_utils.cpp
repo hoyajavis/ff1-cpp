@@ -103,14 +103,70 @@ static const char* lut_ClassNames[12] = {
 };
 
 static const char* lut_StandardMapNames[64] = {
-    "Conelia Town", "Pravoka", "Elfland", "Melmond", "Crescent Lake", "Gaia", "Onrac", "Lufenia",
-    "Conelia Castle 1F", "Conelia Castle 2F", "Elfland Castle", "Northwest Castle", "Temple of Fiends 1F", "Temple of Fiends 2F", "Temple of Fiends 3F", "Earth Cave B1",
-    "Earth Cave B2", "Earth Cave B3", "Earth Cave B4", "Earth Cave B5", "Gurgu Volcano B1", "Gurgu Volcano B2", "Gurgu Volcano B3", "Gurgu Volcano B4",
-    "Gurgu Volcano B5", "Ice Cave B1", "Ice Cave B2", "Ice Cave B3", "Cardia Islands 1", "Cardia Islands 2", "Bahamut Room 1F", "Bahamut Room 2F",
-    "Waterfall", "Dwarf Cave", "Matoya Cave", "Sarda Cave", "Marsh Cave B1", "Marsh Cave B2", "Marsh Cave B3", "Mirage Tower 1F",
-    "Mirage Tower 2F", "Mirage Tower 3F", "Flying Fortress 1F", "Flying Fortress 2F", "Flying Fortress 3F", "Flying Fortress 4F", "Flying Fortress 5F", "Sea Shrine B1",
-    "Sea Shrine B2", "Sea Shrine B3", "Sea Shrine B4", "Sea Shrine B5", "ToF Past 1F", "ToF Past 2F", "ToF Past 3F", "ToF Past Earth",
-    "ToF Past Fire", "ToF Past Water", "ToF Past Air", "ToF Past Chaos", "Standard Map 60", "Standard Map 61", "Standard Map 62", "Standard Map 63"
+    "Conelia Town",         // 0
+    "Pravoka Town",         // 1
+    "Elfland Town",         // 2
+    "Melmond Town",         // 3
+    "Crescent Lake Town",   // 4
+    "Gaia Town",            // 5
+    "Onrac Town",           // 6
+    "Lufenian Town",        // 7
+    "Conelia Castle 1F",    // 8
+    "Conelia Castle 2F",    // 9
+    "Castle Elfland",       // 10
+    "Western Keep",         // 11
+    "Temple of Fiends 1F",  // 12
+    "Earth Cave B1",        // 13
+    "Gurgu Volcano 1F",     // 14
+    "Ice Cave B1",          // 15
+    "Cardia Islands",       // 16
+    "Bahamut's Room",       // 17
+    "Waterfall Cave",       // 18
+    "Dwarven Cave",         // 19
+    "Matoya's Cave",        // 20
+    "Sarda's Cave",         // 21
+    "Marsh Cave 1F",        // 22
+    "Mirage Tower 1F",      // 23
+    "Castle of Ordeals 1F", // 24
+    "Sea Shrine 1F",        // 25
+    "Titan's Tunnel",       // 26
+    "Earth Cave B2",        // 27
+    "Earth Cave B3",        // 28
+    "Earth Cave B4",        // 29
+    "Earth Cave B5",        // 30
+    "Gurgu Volcano B2",     // 31
+    "Gurgu Volcano B3",     // 32
+    "Gurgu Volcano B4",     // 33
+    "Gurgu Volcano B5",     // 34
+    "Ice Cave B2",          // 35
+    "Ice Cave B3",          // 36
+    "Marsh Cave B2",        // 37
+    "Marsh Cave B3",        // 38
+    "Mirage Tower 2F",      // 39
+    "Mirage Tower 3F",      // 40
+    "Floating Castle 1F",   // 41
+    "Floating Castle 2F",   // 42
+    "Floating Castle 3F",   // 43
+    "Floating Castle 4F",   // 44
+    "Floating Castle 5F",   // 45
+    "Castle of Ordeals 2F", // 46
+    "Castle of Ordeals 3F", // 47
+    "Sea Shrine 2F",        // 48
+    "Sea Shrine 3F",        // 49
+    "Sea Shrine 4F",        // 50
+    "Sea Shrine 5F",        // 51
+    "Temple of Fiends Past 1F", // 52
+    "Temple of Fiends Past 2F", // 53
+    "Temple of Fiends Past 3F", // 54
+    "Temple of Fiends Past B1", // 55
+    "Temple of Fiends Past B2", // 56
+    "Temple of Fiends Past B3", // 57
+    "Temple of Fiends Past B4", // 58
+    "Chaos Chamber",        // 59
+    "Caravan",              // 60
+    "Conelia Treasury",     // 61
+    "Special Map 2",        // 62
+    "Special Map 3"         // 63
 };
 
 // Authentic NES Level-Up Experience Table (Levels 1 to 50)
@@ -532,6 +588,39 @@ uint8_t get_armor_cast_spell(uint8_t a) {
     if (a == 34) return 43; // WHITE SHIRT -> INV2
     if (a == 35) return 31; // BLACK SHIRT -> ICE2
     return 0xFF;
+}
+
+uint32_t get_spell_tier_price(uint8_t tier) {
+    static const uint32_t lut_SpellTierPrices[8] = {
+        100, 400, 1500, 4000, 8000, 20000, 45000, 60000
+    };
+    return (tier < 8) ? lut_SpellTierPrices[tier] : 100u;
+}
+
+uint8_t* consumable_slot_ptr(Consumables& c, uint8_t item_id) {
+    switch (item_id) {
+        case 0: return &c.heal_potions;
+        case 1: return &c.pure_potions;
+        case 2: return &c.soft_potions;
+        case 3: return &c.tents;
+        case 4: return &c.cabins;
+        case 5: return &c.houses;
+        case 6: return &c.mana_crystals;
+        default: return nullptr;
+    }
+}
+
+const uint8_t* consumable_slot_ptr(const Consumables& c, uint8_t item_id) {
+    switch (item_id) {
+        case 0: return &c.heal_potions;
+        case 1: return &c.pure_potions;
+        case 2: return &c.soft_potions;
+        case 3: return &c.tents;
+        case 4: return &c.cabins;
+        case 5: return &c.houses;
+        case 6: return &c.mana_crystals;
+        default: return nullptr;
+    }
 }
 
 } // namespace ff1::data_utils

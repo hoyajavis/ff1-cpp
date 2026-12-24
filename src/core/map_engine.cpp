@@ -385,15 +385,8 @@ bool MapEngine::can_move_to(int x, int y, VehicleType vehicle, const GameSaveDat
         }
 
         uint8_t tile = get_tile_at(x, y);
-        size_t tile_idx = static_cast<size_t>(tile & 0x7F);
-
-        uint8_t tileset_id = 0;
-        if (current_map_id_ < 64 && bank_00.size() >= 0x2D00) {
-            tileset_id = bank_00[0x2CC0 + current_map_id_] & 0x07;
-        }
-        size_t prop_off = 0x0800 + (static_cast<size_t>(tileset_id) * 256) + (tile_idx * 2);
-        if (prop_off + 1 < bank_00.size()) {
-            uint8_t prop0 = bank_00[prop_off + 0];
+        uint8_t prop0 = 0, prop1 = 0;
+        if (get_standard_tile_props(tile, prop0, prop1)) {
             // If it is any teleport (EXIT 0xC0, NORM 0x80, WARP 0x40), allow stepping on it!
             if ((prop0 & 0xC0) != 0) return true;
             uint8_t spec = prop0 & 0x1E;
@@ -413,6 +406,34 @@ bool MapEngine::can_move_to(int x, int y, VehicleType vehicle, const GameSaveDat
     return true;
 }
 
+bool MapEngine::get_standard_tile_props(uint8_t tile, uint8_t& out_prop0, uint8_t& out_prop1, uint8_t* out_tileset_id) const {
+    const auto& bank_00 = loader_.get_chr_bank_00();
+    uint8_t tileset_id = 0;
+    if (current_map_id_ < 64 && bank_00.size() >= 0x2D00) {
+        tileset_id = bank_00[0x2CC0 + current_map_id_] & 0x07;
+    }
+    if (out_tileset_id) *out_tileset_id = tileset_id;
+    size_t tile_idx = static_cast<size_t>(tile & 0x7F);
+    size_t prop_off = 0x0800 + (static_cast<size_t>(tileset_id) * 256) + (tile_idx * 2);
+    if (prop_off + 1 < bank_00.size()) {
+        out_prop0 = bank_00[prop_off + 0];
+        out_prop1 = bank_00[prop_off + 1];
+        return true;
+    }
+    out_prop0 = 0;
+    out_prop1 = 0;
+    return false;
+}
+
+void MapEngine::direction_delta(Direction dir, int& dx, int& dy) {
+    dx = 0;
+    dy = 0;
+    if (dir == Direction::UP) dy = -1;
+    else if (dir == Direction::DOWN) dy = 1;
+    else if (dir == Direction::LEFT) dx = -1;
+    else if (dir == Direction::RIGHT) dx = 1;
+}
+
 bool MapEngine::can_move_to(int x, int y, VehicleType vehicle) const {
     return can_move_to(x, y, vehicle, nullptr);
 }
@@ -420,16 +441,8 @@ bool MapEngine::can_move_to(int x, int y, VehicleType vehicle) const {
 bool MapEngine::check_door_unlock(int target_x, int target_y, GameSaveData& save_data, std::string& out_message) {
     if (map_type_ != MapType::STANDARD_MAP) return false;
     uint8_t tile = get_tile_at(target_x, target_y);
-    size_t tile_idx = static_cast<size_t>(tile & 0x7F);
-
-    const auto& bank_00 = loader_.get_chr_bank_00();
-    uint8_t tileset_id = 0;
-    if (current_map_id_ < 64 && bank_00.size() >= 0x2D00) {
-        tileset_id = bank_00[0x2CC0 + current_map_id_] & 0x07;
-    }
-    size_t prop_off = 0x0800 + (static_cast<size_t>(tileset_id) * 256) + (tile_idx * 2);
-    if (prop_off + 1 < bank_00.size()) {
-        uint8_t prop0 = bank_00[prop_off + 0];
+    uint8_t prop0 = 0, prop1 = 0;
+    if (get_standard_tile_props(tile, prop0, prop1)) {
         uint8_t spec = prop0 & 0x1E;
         if (spec == 0x04) { // TP_SPEC_LOCKED
             bool has_key = (save_data.key_items_and_flags[static_cast<size_t>(KeyItem::MYSTIC_KEY)] != 0);
@@ -475,13 +488,12 @@ bool MapEngine::move_player(Direction dir, GameSaveData& save_data, std::string&
     out_shop_id = -1;
 
     int dx = 0, dy = 0;
-    if (dir == Direction::UP) dy = -1;
-    else if (dir == Direction::DOWN) dy = 1;
-    else if (dir == Direction::LEFT) dx = -1;
-    else if (dir == Direction::RIGHT) dx = 1;
+    direction_delta(dir, dx, dy);
 
-    int target_x = save_data.player_x + dx;
-    int target_y = save_data.player_y + dy;
+    int prev_x = save_data.player_x;
+    int prev_y = save_data.player_y;
+    int target_x = prev_x + dx;
+    int target_y = prev_y + dy;
 
     if (map_type_ == MapType::OVERWORLD) {
         target_x = (target_x + width_) % width_;
@@ -598,14 +610,8 @@ bool MapEngine::move_player(Direction dir, GameSaveData& save_data, std::string&
             return true;
         }
 
-        uint8_t tileset_id = 0;
-        if (current_map_id_ < 64 && bank_00.size() >= 0x2D00) {
-            tileset_id = bank_00[0x2CC0 + current_map_id_] & 0x07;
-        }
-        size_t prop_off = 0x0800 + (static_cast<size_t>(tileset_id) * 256) + (tile_idx * 2);
-        if (prop_off + 1 < bank_00.size()) {
-            uint8_t prop0 = bank_00[prop_off + 0];
-            uint8_t prop1 = bank_00[prop_off + 1];
+        uint8_t prop0 = 0, prop1 = 0, tileset_id = 0;
+        if (get_standard_tile_props(step_tile, prop0, prop1, &tileset_id)) {
             uint8_t tele_type = prop0 & 0xC0;
 
             if (tele_type == 0xC0) {
@@ -656,6 +662,8 @@ bool MapEngine::move_player(Direction dir, GameSaveData& save_data, std::string&
                         bool prompt_enabled = (qol_settings_ != nullptr) ? qol_settings_->dungeon_exit_prompt : true;
                         if (prompt_enabled && !pending_exit_prompt_) {
                             pending_exit_prompt_ = true;
+                            save_data.player_x = prev_x;
+                            save_data.player_y = prev_y;
                             out_message = "Leave dungeon? (Step again to exit)";
                             return false;
                         }
@@ -755,10 +763,7 @@ bool MapEngine::check_interaction(GameSaveData& save_data, std::string& out_mess
     }
 
     int dx = 0, dy = 0;
-    if (player_facing_ == Direction::UP) dy = -1;
-    else if (player_facing_ == Direction::DOWN) dy = 1;
-    else if (player_facing_ == Direction::LEFT) dx = -1;
-    else if (player_facing_ == Direction::RIGHT) dx = 1;
+    direction_delta(player_facing_, dx, dy);
 
     int facing_x = save_data.player_x + dx;
     int facing_y = save_data.player_y + dy;
@@ -797,17 +802,8 @@ bool MapEngine::check_interaction(GameSaveData& save_data, std::string& out_mess
 
     if (map_type_ == MapType::STANDARD_MAP) {
         uint8_t facing_tile = get_tile_at(facing_x, facing_y);
-        size_t tile_idx = static_cast<size_t>(facing_tile & 0x7F);
-
-        const auto& bank_00 = loader_.get_chr_bank_00();
-        uint8_t tileset_id = 0;
-        if (current_map_id_ < 64 && bank_00.size() >= 0x2D00) {
-            tileset_id = bank_00[0x2CC0 + current_map_id_] & 0x07;
-        }
-        size_t prop_off = 0x0800 + (static_cast<size_t>(tileset_id) * 256) + (tile_idx * 2);
-        if (prop_off + 1 < bank_00.size()) {
-            uint8_t prop0 = bank_00[prop_off + 0];
-            uint8_t prop1 = bank_00[prop_off + 1];
+        uint8_t prop0 = 0, prop1 = 0;
+        if (get_standard_tile_props(facing_tile, prop0, prop1)) {
             uint8_t spec = prop0 & 0x1E;
 
             if (spec == 0x08) { // TP_SPEC_TREASURE
@@ -866,10 +862,11 @@ bool MapEngine::check_encounter(VehicleType vehicle) {
             return false;
         }
         const auto& rates = loader_.get_map_encounter_rates();
-        if (current_map_id_ < rates.size() && rates[current_map_id_] > 0) {
+        if (current_map_id_ < rates.size()) {
+            if (rates[current_map_id_] == 0) return false;
             chance = rates[current_map_id_];
         } else {
-            chance = 8; // fallback 8/256
+            chance = 8; // fallback only when ROM rates table is not loaded
         }
     }
 
@@ -907,10 +904,7 @@ void MapEngine::update_npcs(const GameSaveData& save_data) {
         else new_dir = Direction::DOWN;
 
         int dx = 0, dy = 0;
-        if (new_dir == Direction::UP) dy = -1;
-        else if (new_dir == Direction::DOWN) dy = 1;
-        else if (new_dir == Direction::LEFT) dx = -1;
-        else if (new_dir == Direction::RIGHT) dx = 1;
+        direction_delta(new_dir, dx, dy);
 
         int target_x = npc.x + dx;
         int target_y = npc.y + dy;
@@ -933,16 +927,8 @@ void MapEngine::update_npcs(const GameSaveData& save_data) {
 
         // 4. Check tile collision (solid wall / door / water / damage / teleports)
         uint8_t tile = get_tile_at(target_x, target_y);
-        size_t tile_idx = static_cast<size_t>(tile & 0x7F);
-
-        const auto& bank_00 = loader_.get_chr_bank_00();
-        uint8_t tileset_id = 0;
-        if (current_map_id_ < 64 && bank_00.size() >= 0x2D00) {
-            tileset_id = bank_00[0x2CC0 + current_map_id_] & 0x07;
-        }
-        size_t prop_off = 0x0800 + (static_cast<size_t>(tileset_id) * 256) + (tile_idx * 2);
-        if (prop_off + 1 < bank_00.size()) {
-            uint8_t prop0 = bank_00[prop_off + 0];
+        uint8_t prop0 = 0, prop1 = 0;
+        if (get_standard_tile_props(tile, prop0, prop1)) {
             if ((prop0 & 0xC0) != 0) continue; // Do not step onto teleports / exit tiles
             if ((prop0 & 0x01) != 0) continue; // Solid tile
             uint8_t spec = prop0 & 0x1E;

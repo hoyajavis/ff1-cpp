@@ -12,7 +12,7 @@ This comprehensive document captures the architectural insights, ROM ground trut
 - [Part II: Modern C++ Engine Architecture & Subsystems](#part-ii-modern-c-engine-architecture--subsystems)
   - [3. Strict Memory Ownership, RAII & Buffer-Safe std::span Decoders](#3-strict-memory-ownership-raii--buffer-safe-stdspan-decoders)
   - [4. Decoupled Architecture, Clean Headers & Constant Management](#4-decoupled-architecture-clean-headers--constant-management)
-  - [5. Portable Little-Endian Binary Stream Serialization (v1 Save Protocol)](#5-portable-little-endian-binary-stream-serialization-v1-save-protocol)
+  - [5. Portable Little-Endian Binary Stream Serialization (v4 Save Protocol)](#5-portable-little-endian-binary-stream-serialization-v4-save-protocol)
   - [6. Application Shell Architecture & Scene State Machines (GameApp)](#6-application-shell-architecture--scene-state-machines-gameapp)
   - [7. Hardware Input Edge-Detection, Debouncing & Priority Resolution (InputManager)](#7-hardware-input-edge-detection-debouncing--priority-resolution-inputmanager)
   - [8. Microsecond-Precision Fixed Timestep Accumulator (FrameTimer)](#8-microsecond-precision-fixed-timestep-accumulator-frametimer)
@@ -129,13 +129,13 @@ When diagnosing map transitions, collisions, or battle mechanics:
 
 ---
 
-## 5. Portable Little-Endian Binary Stream Serialization (v1 Save Protocol)
+## 5. Portable Little-Endian Binary Stream Serialization (v4 Save Protocol)
 
 ### Problem: Undefined Behavior in Struct Bitcasting
 - Using `reinterpret_cast<const char*>(&stats)` or binary dumping structs directly to disk is undefined behavior in C++ due to memory padding, byte alignment differences across compilers, and non-standard `bool` representations.
 
 ### Solution: Explicit Primitive Serialization Pipeline
-- **Format Header**: Magic string (`"FF1SAVE\0"`) + `uint32_t version = 1`.
+- **Format Header**: Magic string (`"FF1SAVE\0"`) + `uint32_t version = 4` (with `v1..v3` load compatibility, IEEE 802.3 CRC32 trailer, and atomic temp-file + rename writes).
 - **Field-by-Field Primitive Serializers**:
   - `write_u8`, `write_u16`, `write_u32`, `read_u8`, `read_u16`, `read_u32` enforcing little-endian layout.
   - Booleans serialized as explicit 1-byte integers (`0` or `1`) eliminating `bool` UB.
@@ -364,7 +364,7 @@ In the NES PPU, NPCs are constructed from four 8x8 hardware sprites arranged in 
 - **No Automatic Timeout for Story Dialogue**: Modal NPC text never expires on a timer, giving players infinite time to read.
 - **Dismissal Triggers**:
   - **`CONFIRM` (`A` / `SPACE` / `ENTER`)**: Advances to next page or closes dialogue on the last page.
-  - **`CANCEL` (`B` / `ESC` / `BACKSPACE`)**: Immediately closes modal dialogue.
+  - **`CANCEL` (`X` / `ESC` / `BACKSPACE` / `DELETE`)**: Immediately closes modal dialogue.
   - **`D-Pad Directions` (`UP` / `DOWN` / `LEFT` / `RIGHT`)**: Immediately closes the dialogue box with the downward sweep SFX, allowing the player to walk away smoothly.
 - **Transient Field Notices**: Movement notifications (e.g. `"Entered room"`, `"Warped to Conelia"`) auto-fade after a 3-second timer (`180 frames`) or clear immediately on the player's next step.
 

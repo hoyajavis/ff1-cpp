@@ -412,7 +412,7 @@ bool QuestEngine::check_npc_interaction(MapNPC& npc, GameSaveData& save_data, co
     return true;
 }
 
-bool QuestEngine::check_chest_interaction(MapChest& chest, GameSaveData& save_data, const DataLoader& loader, std::string& out_message) {
+bool QuestEngine::check_chest_interaction_impl(MapChest& chest, GameSaveData& save_data, const DataLoader* loader, std::string& out_message) {
     if (chest.opened || (save_data.game_flags[chest.chest_id] & GameSaveData::GMFLG_TCOPEN)) {
         chest.opened = true;
         out_message = "The chest is empty.";
@@ -421,7 +421,10 @@ bool QuestEngine::check_chest_interaction(MapChest& chest, GameSaveData& save_da
     chest.opened = true;
     save_data.game_flags[chest.chest_id] |= GameSaveData::GMFLG_TCOPEN;
 
-    if (chest.chest_id == 30 && chest.value == 38 && chest.item_or_gp == 0) {
+    bool masamune_hit = (loader != nullptr)
+        ? (chest.chest_id == 30 && chest.value == 38 && chest.item_or_gp == 0)
+        : (chest.chest_id == 30);
+    if (masamune_hit) {
         save_data.party[0].weapons[0] = 38; // Masamune
         save_data.key_items_and_flags[QuestFlag::MASAMUNE_OBTAINED] = 1;
         out_message = "Opened chest! Found the legendary MASAMUNE!";
@@ -439,35 +442,24 @@ bool QuestEngine::check_chest_interaction(MapChest& chest, GameSaveData& save_da
         out_message = "Opened chest! Found " + info.name + "!";
         return true;
     } else if (chest.value > 0 && chest.item_or_gp == 0) {
-        save_data.gold += chest.value;
+        save_data.gold = std::min<uint32_t>(999999, save_data.gold + chest.value);
         out_message = "Opened chest! Found " + std::to_string(chest.value) + " GP!";
         return true;
     }
 
-    // Read authentic 1:1 ROM contents from lut_Treasure
-    uint8_t raw = loader.get_treasure_content(chest.chest_id);
+    // Read authentic 1:1 ROM contents from lut_Treasure when loader is provided
+    uint8_t raw = (loader != nullptr) ? loader->get_treasure_content(chest.chest_id) : chest.chest_id;
 
     if (raw < 0x1C) { // Items & Key Items (0..27)
-        if (raw == 0) {
-            save_data.consumables.heal_potions = std::min<uint8_t>(99, save_data.consumables.heal_potions + 1);
-            out_message = "Opened chest! Found HEAL Potion!";
-        } else if (raw == 1) {
-            save_data.consumables.pure_potions = std::min<uint8_t>(99, save_data.consumables.pure_potions + 1);
-            out_message = "Opened chest! Found PURE Potion!";
-        } else if (raw == 2) {
-            save_data.consumables.soft_potions = std::min<uint8_t>(99, save_data.consumables.soft_potions + 1);
-            out_message = "Opened chest! Found SOFT Potion!";
-        } else if (raw == 3) {
-            save_data.consumables.tents = std::min<uint8_t>(99, save_data.consumables.tents + 1);
-            out_message = "Opened chest! Found TENT!";
-        } else if (raw == 4) {
-            save_data.consumables.cabins = std::min<uint8_t>(99, save_data.consumables.cabins + 1);
-            out_message = "Opened chest! Found CABIN!";
-        } else if (raw == 5) {
-            save_data.consumables.houses = std::min<uint8_t>(99, save_data.consumables.houses + 1);
-            out_message = "Opened chest! Found HOUSE!";
+        static const char* kConsNames[6] = {
+            "HEAL Potion", "PURE Potion", "SOFT Potion", "TENT", "CABIN", "HOUSE"
+        };
+        if (raw < 6) {
+            if (uint8_t* slot = data_utils::consumable_slot_ptr(save_data.consumables, raw)) {
+                *slot = static_cast<uint8_t>(std::min<int>(99, static_cast<int>(*slot) + 1));
+            }
+            out_message = std::string("Opened chest! Found ") + kConsNames[raw] + "!";
         } else {
-            // Key items (raw >= 6)
             size_t key_idx = static_cast<size_t>(raw - 6);
             if (key_idx < static_cast<size_t>(KeyItem::COUNT)) {
                 save_data.key_items_and_flags[key_idx] = 1;
@@ -494,11 +486,10 @@ bool QuestEngine::check_chest_interaction(MapChest& chest, GameSaveData& save_da
             }
             if (placed) break;
         }
-        if (wid == 38 || wid == 30) { // Masamune
+        if (loader != nullptr && (wid == 38 || wid == 30)) { // Masamune
             save_data.key_items_and_flags[QuestFlag::MASAMUNE_OBTAINED] = 1;
         }
-        std::string wep_name = data_utils::get_weapon_name(wid);
-        out_message = "Opened chest! Found " + wep_name + "!";
+        out_message = "Opened chest! Found " + data_utils::get_weapon_name(wid) + "!";
     } else if (raw < 0x6C) { // Armors (40 armors: raw - 0x44)
         uint8_t aid = raw - 0x44;
         bool placed = false;
@@ -512,103 +503,24 @@ bool QuestEngine::check_chest_interaction(MapChest& chest, GameSaveData& save_da
             }
             if (placed) break;
         }
-        std::string arm_name = data_utils::get_armor_name(aid);
-        out_message = "Opened chest! Found " + arm_name + "!";
+        out_message = "Opened chest! Found " + data_utils::get_armor_name(aid) + "!";
     } else { // Gold
-        uint16_t gp = loader.get_item_price(raw);
-        if (gp == 0) gp = 100 + (static_cast<uint16_t>(raw) * 10);
+        uint16_t gp = (loader != nullptr) ? loader->get_item_price(raw) : 0;
+        if (gp == 0) {
+            gp = static_cast<uint16_t>(100 + (static_cast<uint16_t>(raw) * ((loader != nullptr) ? 10 : 20)));
+        }
         save_data.gold = std::min<uint32_t>(999999, save_data.gold + gp);
         out_message = "Opened chest! Found " + std::to_string(gp) + " GP!";
     }
     return true;
 }
 
-bool QuestEngine::check_chest_interaction(MapChest& chest, GameSaveData& save_data, std::string& out_message) {
-    if (chest.opened || (save_data.game_flags[chest.chest_id] & GameSaveData::GMFLG_TCOPEN)) {
-        chest.opened = true;
-        out_message = "The chest is empty.";
-        return true;
-    }
-    chest.opened = true;
-    save_data.game_flags[chest.chest_id] |= GameSaveData::GMFLG_TCOPEN;
+bool QuestEngine::check_chest_interaction(MapChest& chest, GameSaveData& save_data, const DataLoader& loader, std::string& out_message) {
+    return check_chest_interaction_impl(chest, save_data, &loader, out_message);
+}
 
-    if (chest.chest_id == 30) {
-        save_data.party[0].weapons[0] = 38; // Masamune
-        save_data.key_items_and_flags[QuestFlag::MASAMUNE_OBTAINED] = 1;
-        out_message = "Opened chest! Found the legendary MASAMUNE!";
-    } else if (chest.value < static_cast<uint16_t>(KeyItem::COUNT) && chest.item_or_gp == 1) {
-        KeyItem kitem = static_cast<KeyItem>(chest.value);
-        save_data.key_items_and_flags[static_cast<size_t>(kitem)] = 1;
-        if (kitem == KeyItem::CROWN) {
-            save_data.key_items_and_flags[QuestFlag::CROWN_RETRIEVED] = 1;
-        }
-        KeyItemInfo info = get_key_item_info(kitem);
-        out_message = "Opened chest! Found " + info.name + "!";
-    } else if (chest.value > 0 && chest.item_or_gp == 0) {
-        save_data.gold += chest.value;
-        out_message = "Opened chest! Found " + std::to_string(chest.value) + " GP!";
-    } else {
-        uint8_t tid = chest.chest_id;
-        if (tid < 0x1C) {
-            if (tid == 0) {
-                save_data.consumables.heal_potions = std::min<uint8_t>(99, save_data.consumables.heal_potions + 1);
-                out_message = "Opened chest! Found HEAL Potion!";
-            } else if (tid == 1) {
-                save_data.consumables.pure_potions = std::min<uint8_t>(99, save_data.consumables.pure_potions + 1);
-                out_message = "Opened chest! Found PURE Potion!";
-            } else if (tid == 2) {
-                save_data.consumables.soft_potions = std::min<uint8_t>(99, save_data.consumables.soft_potions + 1);
-                out_message = "Opened chest! Found SOFT Potion!";
-            } else if (tid == 3) {
-                save_data.consumables.tents = std::min<uint8_t>(99, save_data.consumables.tents + 1);
-                out_message = "Opened chest! Found TENT!";
-            } else if (tid == 4) {
-                save_data.consumables.cabins = std::min<uint8_t>(99, save_data.consumables.cabins + 1);
-                out_message = "Opened chest! Found CABIN!";
-            } else if (tid == 5) {
-                save_data.consumables.houses = std::min<uint8_t>(99, save_data.consumables.houses + 1);
-                out_message = "Opened chest! Found HOUSE!";
-            } else {
-                size_t key_idx = static_cast<size_t>(tid - 6);
-                if (key_idx < static_cast<size_t>(KeyItem::COUNT)) {
-                    KeyItem kitem = static_cast<KeyItem>(key_idx);
-                    save_data.key_items_and_flags[key_idx] = 1;
-                    if (kitem == KeyItem::CROWN) {
-                        save_data.key_items_and_flags[QuestFlag::CROWN_RETRIEVED] = 1;
-                    }
-                    KeyItemInfo info = get_key_item_info(kitem);
-                    out_message = "Opened chest! Found " + info.name + "!";
-                } else {
-                    out_message = "Opened chest! Found Item #" + std::to_string(tid);
-                }
-            }
-        } else if (tid < 0x44) {
-            uint8_t wid = tid - 0x1C;
-            bool placed = false;
-            for (auto& hero : save_data.party) {
-                for (auto& w : hero.weapons) {
-                    if (w == 0xFF) { w = wid; placed = true; break; }
-                }
-                if (placed) break;
-            }
-            out_message = "Opened chest! Found " + data_utils::get_weapon_name(wid) + "!";
-        } else if (tid < 0x6C) {
-            uint8_t aid = tid - 0x44;
-            bool placed = false;
-            for (auto& hero : save_data.party) {
-                for (auto& a : hero.armors) {
-                    if (a == 0xFF) { a = aid; placed = true; break; }
-                }
-                if (placed) break;
-            }
-            out_message = "Opened chest! Found " + data_utils::get_armor_name(aid) + "!";
-        } else {
-            uint16_t gp = 100 + (static_cast<uint16_t>(tid) * 20);
-            save_data.gold += gp;
-            out_message = "Opened chest! Found " + std::to_string(gp) + " GP!";
-        }
-    }
-    return true;
+bool QuestEngine::check_chest_interaction(MapChest& chest, GameSaveData& save_data, std::string& out_message) {
+    return check_chest_interaction_impl(chest, save_data, nullptr, out_message);
 }
 
 QuestEventResult QuestEngine::check_event_triggers(uint8_t current_map_id, MapType map_type, GameSaveData& save_data) {

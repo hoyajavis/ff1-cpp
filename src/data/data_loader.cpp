@@ -1,4 +1,5 @@
 #include "data_loader.hpp"
+#include "game_data_utils.hpp"
 #include "text_decoder.hpp"
 #include "asset_resolver.hpp"
 #include <iostream>
@@ -358,10 +359,6 @@ static const uint8_t lut_ShopTypes[] = {
     6, 6, 6, 6, 6, 6, 6, 6, 6, 7                       // 61..70: 9 Item shops + 1 Caravan
 };
 
-static const uint16_t lut_SpellTierPrices[8] = {
-    100, 400, 1500, 4000, 8000, 20000, 45000, 60000
-};
-
 static const uint16_t lut_WeaponPermissions[40] = {
     0x0DE7, 0x028A, 0x0400, 0x02CB, 0x074D,   0x06CB, 0x07CF, 0x02CB, 0x0DE7, 0x028A,
     0x05C7, 0x02CB, 0x06CB, 0x07CF, 0x02CB,   0x028A, 0x06CB, 0x074D, 0x07CF, 0x06CB,
@@ -437,7 +434,7 @@ bool DataLoader::load_shops() {
                             uint8_t spell_id = (raw >= 0xB0) ? (raw - 0xB0) : raw;
                             uint8_t tier = spell_id / 8;
                             s.items[k] = spell_id;
-                            s.prices[k] = (tier < 8) ? lut_SpellTierPrices[tier] : 100;
+                            s.prices[k] = static_cast<uint16_t>(data_utils::get_spell_tier_price(tier));
                         } else if (s.type == ShopType::ITEM) {
                             // Map NES consumable items ($16..$1B) to standard consumable indices:
                             // 0: HEAL ($19), 1: PURE ($1A), 2: SOFT ($1B), 3: TENT ($16), 4: CABIN ($17), 5: HOUSE ($18)
@@ -740,31 +737,22 @@ uint8_t DataLoader::get_battle_backdrop_id(uint8_t last_ow_tile, uint8_t cur_map
         return 15; // Default Plains/Grass
     }
 
-    // Standard Maps / Dungeons
-    // Map IDs:
-    // 0..7: Towns -> Backdrop 4 (Town/Woods) or 5
-    // 8..11: Castles -> Backdrop 5 (Castle)
-    // 12: Temple of Fiends 1F -> Backdrop 5 (Temple)
-    // 13..17: Earth Cave -> Backdrop 6 (Cave)
-    // 18..22: Mt. Gurgu -> Backdrop 13 (Volcano/Fire)
-    // 23..27: Ice Cave -> Backdrop 11 (Ice)
-    // 28..32: Cardia / Bahamut -> Backdrop 6 (Cave)
-    // 33..37: Waterfall -> Backdrop 6 (Cave)
-    // 38..42: Sea Shrine -> Backdrop 10 (Sea Shrine / Water)
-    // 43..45: Mirage Tower -> Backdrop 14 (Tower)
-    // 46..50: Floating Castle -> Backdrop 7 (Sky / Floating Castle)
-    // 51..55: Castle / Temple -> Backdrop 5 (Temple)
-    // 56..60: ToF Past -> Backdrop 5 (Temple)
-    if (cur_map <= 7) return 4;
-    if (cur_map <= 12) return 5;
-    if (cur_map >= 13 && cur_map <= 17) return 6;
-    if (cur_map >= 18 && cur_map <= 22) return 13;
-    if (cur_map >= 23 && cur_map <= 27) return 11;
-    if (cur_map >= 28 && cur_map <= 37) return 6;
-    if (cur_map >= 38 && cur_map <= 42) return 10;
-    if (cur_map >= 43 && cur_map <= 45) return 14;
-    if (cur_map >= 46 && cur_map <= 50) return 7;
-    if (cur_map >= 51 && cur_map <= 60) return 5;
+    // Standard Maps / Dungeons (authentic NES ROM Map IDs matching MapLoader)
+    if (cur_map <= 7) return 4;                                     // Towns
+    if (cur_map <= 12) return 5;                                    // Castles & ToF 1F
+    if (cur_map == 13 || (cur_map >= 27 && cur_map <= 30)) return 6;// Earth Cave
+    if (cur_map == 14 || (cur_map >= 31 && cur_map <= 34)) return 13;// Gurgu Volcano
+    if (cur_map == 15 || cur_map == 35 || cur_map == 36) return 11; // Ice Cave
+    if (cur_map == 16 || cur_map == 17) return 6;                   // Cardia / Bahamut
+    if (cur_map >= 18 && cur_map <= 21) return 6;                   // Waterfall/Dwarven/Matoya/Sarda
+    if (cur_map == 22 || cur_map == 37 || cur_map == 38) return 6;  // Marsh Cave
+    if (cur_map == 23 || cur_map == 39 || cur_map == 40) return 14; // Mirage Tower
+    if (cur_map == 24 || cur_map == 46 || cur_map == 47) return 5;  // Castle of Ordeals
+    if (cur_map == 25 || (cur_map >= 48 && cur_map <= 51)) return 10;// Sea Shrine
+    if (cur_map == 26) return 6;                                    // Titan's Tunnel
+    if (cur_map >= 41 && cur_map <= 45) return 7;                   // Floating Castle
+    if (cur_map >= 52 && cur_map <= 59) return 5;                   // ToF Past & Chaos Chamber
+    if (cur_map == 60) return 4;                                    // Caravan
     return 6; // Default Dungeon Cave
 }
 

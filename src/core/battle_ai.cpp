@@ -1,5 +1,5 @@
 #include "battle_ai.hpp"
-#include "battle_engine.hpp"
+#include "battle_types.hpp"
 #include "combat_formulas.hpp"
 #include "data/game_data_utils.hpp"
 

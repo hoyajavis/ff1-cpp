@@ -490,6 +490,8 @@ GameSaveData IntroEngine::create_new_game_party(
                 break;
             case ClassType::RED_MAGE:
                 hero.stats = {30, 30, {0}, {0}, 8, 7, 7, 6, 6, 7, 47, 0, 8, 3, 3};
+                hero.stats.max_mp[0] = 2;
+                hero.stats.mp[0] = 2;
                 break;
             case ClassType::WHITE_MAGE:
                 hero.stats = {28, 28, {0}, {0}, 5, 5, 15, 5, 5, 5, 45, 0, 5, 3, 3};

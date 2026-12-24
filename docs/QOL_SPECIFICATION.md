@@ -1,7 +1,7 @@
 ﻿# Final Fantasy I Modernization & Quality-of-Life (QoL) Program Specification
 **Document ID:** `SPEC-FF1-QOL-2026`  
 **Target Release:** `v2.0-Modernization`  
-**Status:** Approved / Fully Implemented (35/35 Test Suites Passing)  
+**Status:** Approved / Fully Implemented (38/38 Test Suites Passing)  
 **Architecture Standard:** C++20 / SDL2 Native Decoupled Engine  
 
 ---
@@ -284,7 +284,7 @@ struct QoLSettings {
 
 ---
 
-## 7. Quality Assurance & 35-Suite Verification Matrix
+## 7. Quality Assurance & 38-Suite Verification Matrix
 
 All features validate against the automated CTest harness with 100% pass rate:
 1. `test_loader.exe`: ROM Data Invariance & PRG binary parsing.
@@ -317,3 +317,6 @@ All features validate against the automated CTest harness with 100% pass rate:
 28. `test_quicksave_system.exe`: Suspend bookmark creation, resumption, and deletion.
 29. `test_world_map_cartography.exe`: Bank 09 binary asset dimensions, 2bpp rasterization, dragon crest mirroring, title banner synergy, and input hotkeys.
 30–35. `test_qol_phase1` through `test_qol_phase5`, `test_qol_ux`: Granular QoL unit regression suites.
+36. `test_phase1_safety_and_persistence`: Rule of Five, audio atomics, `SaveSystem` `v4` / `QoLSettings` `v2` CRC32 & atomic writes, bounds guards.
+37. `test_phase2_gameplay_integrity`: Combat formulas, per-battle buffs, shop/equip/minigame integrity, font/BattleFX/sidebar/IntroEngine/CRT.
+38. `test_phase3_architecture_and_hygiene`: `BattleTurnQueue` & visual state reset, audio fade-out restart, `triage_helper` `STONE` guard, cutscene clamp, peaceful map rates, canonical map names/backdrops, shared prices.

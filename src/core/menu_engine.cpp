@@ -473,7 +473,7 @@ MenuAction MenuEngine::handle_input(
             uint8_t slot = magic_cursor_ % 3;
             uint8_t sp_id = save_data.party[char_cursor_].spells[tier][slot];
             if (sp_id != 0xFF && is_field_spell(sp_id)) {
-                if (sp_id == 38 || sp_id == 28) { // WARP (Tier 5 Black Magic)
+                if (sp_id == 38) { // WARP (Tier 5 Black Magic)
                     if (map_engine.get_map_type() == MapType::STANDARD_MAP && MapEngine::is_dungeon_map(map_engine.get_current_map_id())) {
                         if (save_data.party[char_cursor_].stats.mp[tier] > 0) {
                             save_data.party[char_cursor_].stats.mp[tier]--;
@@ -504,7 +504,7 @@ MenuAction MenuEngine::handle_input(
                         out_msg = "Cannot WARP here!";
                         action = MenuAction::SOUND_CANCEL;
                     }
-                } else if (sp_id == 41 || sp_id == 27) { // EXIT (Tier 6 White Magic)
+                } else if (sp_id == 41) { // EXIT (Tier 6 White Magic)
                     if (map_engine.get_map_type() == MapType::STANDARD_MAP && MapEngine::is_dungeon_map(map_engine.get_current_map_id())) {
                         if (save_data.party[char_cursor_].stats.mp[tier] > 0) {
                             save_data.party[char_cursor_].stats.mp[tier]--;

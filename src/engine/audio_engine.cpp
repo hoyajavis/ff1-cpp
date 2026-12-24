@@ -56,7 +56,7 @@ void AudioEngine::load_score_data(const std::vector<uint8_t>& score_data) {
 
 void AudioEngine::play_music(MusicTrack track) {
     if (!initialized_) return;
-    if (current_track_ == track) return;
+    if (current_track_ == track && synth_ && synth_->is_track_playing()) return;
 
     current_track_ = track;
     uint8_t rom_track = 0;

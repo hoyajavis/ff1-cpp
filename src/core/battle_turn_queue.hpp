@@ -1,6 +1,7 @@
 #ifndef BATTLE_TURN_QUEUE_HPP
 #define BATTLE_TURN_QUEUE_HPP
 
+#include "battle_types.hpp"
 #include "data/game_types.hpp"
 #include "state/save_system.hpp"
 #include "data/data_loader.hpp"
@@ -10,30 +11,6 @@
 #include <cstdint>
 
 namespace ff1 {
-
-enum class ActionType {
-    ATTACK,
-    MAGIC,
-    DRINK,
-    ITEM,
-    RUN,
-    DEFEND
-};
-
-struct BattleAction {
-    ActionType type = ActionType::ATTACK;
-    size_t actor_index = 0;   // 0-3 for party, 4+ for monsters
-    bool is_party = true;
-    size_t target_index = 0;
-    uint8_t spell_or_item_id = 0;
-};
-
-struct TurnQueueEntry {
-    bool is_party = true;
-    size_t actor_idx = 0;
-    int initiative = 0;
-    BattleAction action;
-};
 
 struct ActiveMonster;
 
@@ -47,7 +24,8 @@ public:
         const std::vector<ActiveMonster>& monsters,
         const GameSaveData& save_data,
         const DataLoader& loader,
-        RNG& rng
+        RNG& rng,
+        SurpriseType surprise = SurpriseType::NORMAL
     );
 
     void clear() {

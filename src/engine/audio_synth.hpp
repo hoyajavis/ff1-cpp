@@ -81,6 +81,9 @@ public:
     void set_score_data(const std::vector<uint8_t>& score_data);
     void play_track(uint8_t track_id);
     void stop_track();
+    bool is_track_playing() const {
+        return track_playing_.load(std::memory_order_relaxed);
+    }
     void trigger_sfx(SoundEffect sfx, float pan = 0.0f);
     void set_vehicle_ambient(VehicleAmbientType type) {
         vehicle_ambient_.store(type, std::memory_order_relaxed);
@@ -121,7 +124,7 @@ private:
     mutable std::recursive_mutex mutex_;
     std::vector<uint8_t> score_data_;
     uint8_t current_track_id_ = 0;
-    bool track_playing_ = false;
+    std::atomic<bool> track_playing_{false};
     std::atomic<bool> authentic_channel_stealing_{false};
     std::atomic<VehicleAmbientType> vehicle_ambient_{VehicleAmbientType::NONE};
     int vehicle_ambient_frame_ = 0;
@@ -172,7 +175,9 @@ private:
         float noise_vol = 0.0f;
         float noise_decay = 0.0f;
 
-        std::vector<SFXNoiseStep> noise_steps;
+        static constexpr size_t MAX_NOISE_STEPS = 8;
+        std::array<SFXNoiseStep, MAX_NOISE_STEPS> noise_steps{};
+        size_t noise_step_count = 0;
         size_t current_step_idx = 0;
         int step_frame_counter = 0;
 

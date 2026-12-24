@@ -1,4 +1,4 @@
-# NES Final Fantasy 1 - Sound Effects (SFX) Disassembly Reference (`sfx_ref.md`)
+# NES Final Fantasy 1 - Sound Effects (SFX) Disassembly Reference (`SFX_REFERENCE.md`)
 
 This document is a comprehensive compilation of all sound effect (SFX) routines, APU register configurations, timing data, memory flags, and source code comments found across the authentic NES Final Fantasy 1 disassembly (`bank_09.asm`, `bank_0C.asm`, `bank_0E.asm`, `bank_0F.asm`, `variables.inc`).
 

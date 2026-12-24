@@ -45,6 +45,13 @@ uint8_t get_armor_cast_spell(uint8_t armor_id);
 uint32_t get_exp_for_level(uint8_t level);
 uint32_t get_exp_needed_for_next_level(uint8_t current_level, uint32_t current_exp);
 
+// Authentic Magic Spell Tier Prices (tier 0..7)
+uint32_t get_spell_tier_price(uint8_t tier);
+
+// Unified Consumable Slot Accessor (0=HEAL, 1=PURE, 2=SOFT, 3=TENT, 4=CABIN, 5=HOUSE, 6=MANA)
+uint8_t* consumable_slot_ptr(Consumables& c, uint8_t item_id);
+const uint8_t* consumable_slot_ptr(const Consumables& c, uint8_t item_id);
+
 } // namespace ff1::data_utils
 
 #endif // GAME_DATA_UTILS_HPP

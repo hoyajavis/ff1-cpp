@@ -15,10 +15,6 @@
 
 namespace ff1 {
 
-static BattleBillboardManager s_billboard_mgr;
-static BattleFXManager s_fx_mgr;
-static int s_last_anim_timer = -1;
-
 void BattleRenderer::draw_battle(
     PixelSurface& surface,
     uint64_t frame_counter,
@@ -288,8 +284,9 @@ void BattleRenderer::draw_battle(
     }
 
     // 4. Trigger Billboards & Particle FX on Animation Events
-    if (anim.active && anim.timer != s_last_anim_timer) {
-        s_last_anim_timer = anim.timer;
+    auto& vis = battle.get_visual_state();
+    if (anim.active && anim.timer != vis.last_anim_timer) {
+        vis.last_anim_timer = anim.timer;
 
         if (anim.timer == 6) {
             // Spawn hit billboards and particles
@@ -304,13 +301,13 @@ void BattleRenderer::draw_battle(
             }
 
             if (anim.is_miss || anim.is_ineffective) {
-                s_billboard_mgr.spawn_miss(target_x, target_y, anim.is_ineffective);
+                vis.billboard_mgr.spawn_miss(target_x, target_y, anim.is_ineffective);
             } else if (anim.action_type == ActionType::ATTACK) {
-                s_billboard_mgr.spawn_damage(target_x, target_y, anim.damage, anim.hits, anim.is_crit);
-                s_fx_mgr.spawn_slash(target_x + 8, target_y + 8);
+                vis.billboard_mgr.spawn_damage(target_x, target_y, anim.damage, anim.hits, anim.is_crit);
+                vis.fx_mgr.spawn_slash(target_x + 8, target_y + 8);
             } else if (anim.action_type == ActionType::MAGIC) {
                 if (anim.damage > 0) {
-                    s_billboard_mgr.spawn_damage(target_x, target_y, anim.damage, 1, false);
+                    vis.billboard_mgr.spawn_damage(target_x, target_y, anim.damage, 1, false);
                 }
                 const auto& sp = loader.get_spell(anim.spell_id);
                 bool is_aoe = (sp.target == 0x01 || sp.target == 0x08);
@@ -321,10 +318,10 @@ void BattleRenderer::draw_battle(
                             if (!monsters[m].alive) continue;
                             float mx = static_cast<float>(monsters[m].screen_x + (is_ws ? 48 : 16) + 8);
                             float my = static_cast<float>(monsters[m].screen_y + (is_ws ? 20 : 16) + 8);
-                            s_fx_mgr.spawn_magic_vfx(mx, my, anim.spell_id, sp.element);
+                            vis.fx_mgr.spawn_magic_vfx(mx, my, anim.spell_id, sp.element);
                         }
                     } else {
-                        s_fx_mgr.spawn_magic_vfx(target_x + 8, target_y + 8, anim.spell_id, sp.element);
+                        vis.fx_mgr.spawn_magic_vfx(target_x + 8, target_y + 8, anim.spell_id, sp.element);
                     }
                 } else {
                     // Monster / Enemy Cast
@@ -332,20 +329,20 @@ void BattleRenderer::draw_battle(
                         for (size_t p = 0; p < 4; ++p) {
                             float hx = static_cast<float>(is_ws ? (surface.width - 70) : 168) + 8;
                             float hy = static_cast<float>(is_ws ? (62 + p * 26) : (48 + p * 24)) + 8;
-                            s_fx_mgr.spawn_magic_vfx(hx, hy, anim.spell_id, sp.element);
+                            vis.fx_mgr.spawn_magic_vfx(hx, hy, anim.spell_id, sp.element);
                         }
                     } else {
-                        s_fx_mgr.spawn_magic_vfx(target_x + 8, target_y + 8, anim.spell_id, sp.element);
+                        vis.fx_mgr.spawn_magic_vfx(target_x + 8, target_y + 8, anim.spell_id, sp.element);
                     }
                 }
             }
         }
     }
 
-    s_billboard_mgr.update();
-    s_fx_mgr.update();
-    s_fx_mgr.render(surface);
-    s_billboard_mgr.render(surface);
+    vis.billboard_mgr.update();
+    vis.fx_mgr.update();
+    vis.fx_mgr.render(surface);
+    vis.billboard_mgr.render(surface);
 
     // 5. Top Overhead Action Banner
     UIRenderer::draw_rect(surface, 6, 4, surface.width - 12, 16, 0xCC161B22);

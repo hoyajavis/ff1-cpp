@@ -33,7 +33,7 @@ inline TriageResult perform_party_triage(GameSaveData& save_data) {
                 // Check if any White Magic user has PURE (Spell ID 24, Tier 4 White)
                 for (size_t c = 0; c < 4; ++c) {
                     auto& caster = save_data.party[c];
-                    if (caster.stats.hp > 0 && caster.stats.mp[3] > 0) {
+                    if (caster.stats.hp > 0 && !(caster.status_ailments & (Status::DEATH | Status::STONE)) && caster.stats.mp[3] > 0) {
                         for (uint8_t sp : caster.spells[3]) {
                             if (sp == 24) { // PURE
                                 caster.stats.mp[3]--;
@@ -54,7 +54,7 @@ inline TriageResult perform_party_triage(GameSaveData& save_data) {
     // Iterate over living injured heroes
     for (size_t i = 0; i < 4; ++i) {
         auto& hero = save_data.party[i];
-        if (hero.stats.hp == 0 || (hero.status_ailments & Status::DEATH)) continue;
+        if (hero.stats.hp == 0 || (hero.status_ailments & (Status::DEATH | Status::STONE))) continue;
 
         while (hero.stats.hp < hero.stats.max_hp) {
             uint16_t missing_hp = hero.stats.max_hp - hero.stats.hp;
@@ -74,7 +74,7 @@ inline TriageResult perform_party_triage(GameSaveData& save_data) {
             bool spell_healed = false;
             for (size_t c = 0; c < 4; ++c) {
                 auto& caster = save_data.party[c];
-                if (caster.stats.hp == 0) continue;
+                if (caster.stats.hp == 0 || (caster.status_ailments & (Status::DEATH | Status::STONE))) continue;
 
                 // Check Tier 1 CURE (Spell ID 0, ~24 HP)
                 if (caster.stats.mp[0] > 0) {

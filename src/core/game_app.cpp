@@ -199,7 +199,7 @@ void GameApp::handle_global_hotkeys() {
             qol_settings_.crt_params = CRTPipeline::get_preset_params(CRTPreset::CRISP_PIXELS_OFF);
             dialogue_msg_ = "CRT Preset: Crisp Pixels (Off)";
         }
-        dialogue_msg_timer_ = 2.0f;
+        dialogue_msg_timer_ = 120;
     }
 
     // Fast-Forward Turbo Speed (Tab / RB)

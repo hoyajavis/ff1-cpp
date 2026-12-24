@@ -1,5 +1,6 @@
 #include "map_loader.hpp"
 #include "data_loader.hpp"
+#include "game_data_utils.hpp"
 #include "asset_resolver.hpp"
 #include <iostream>
 #include <vector>
@@ -17,73 +18,6 @@ MapLoader::MapLoader(const std::string& base_path) {
 std::vector<uint8_t> MapLoader::read_binary_file(const std::string& filename) {
     return AssetResolver::read_binary_file(base_path_, filename);
 }
-
-static const char* lut_StandardMapNames[64] = {
-    "Conelia Town",         // 0
-    "Pravoka Town",         // 1
-    "Elfland Town",         // 2
-    "Melmond Town",         // 3
-    "Crescent Lake Town",   // 4
-    "Gaia Town",            // 5
-    "Onrac Town",           // 6
-    "Lufenian Town",        // 7
-    "Conelia Castle 1F",    // 8
-    "Conelia Castle 2F",    // 9
-    "Castle Elfland",       // 10
-    "Western Keep",         // 11
-    "Temple of Fiends 1F",  // 12
-    "Earth Cave B1",        // 13
-    "Gurgu Volcano 1F",     // 14
-    "Ice Cave B1",          // 15
-    "Cardia Islands",       // 16
-    "Bahamut's Room",       // 17
-    "Waterfall Cave",       // 18
-    "Dwarven Cave",         // 19
-    "Matoya's Cave",        // 20
-    "Sarda's Cave",         // 21
-    "Marsh Cave 1F",        // 22
-    "Mirage Tower 1F",      // 23
-    "Castle of Ordeals 1F", // 24
-    "Sea Shrine 1F",        // 25
-    "Titan's Tunnel",       // 26
-    "Earth Cave B2",        // 27
-    "Earth Cave B3",        // 28
-    "Earth Cave B4",        // 29
-    "Earth Cave B5",        // 30
-    "Gurgu Volcano B2",     // 31
-    "Gurgu Volcano B3",     // 32
-    "Gurgu Volcano B4",     // 33
-    "Gurgu Volcano B5",     // 34
-    "Ice Cave B2",          // 35
-    "Ice Cave B3",          // 36
-    "Marsh Cave B2",        // 37
-    "Marsh Cave B3",        // 38
-    "Mirage Tower 2F",      // 39
-    "Mirage Tower 3F",      // 40
-    "Floating Castle 1F",   // 41
-    "Floating Castle 2F",   // 42
-    "Floating Castle 3F",   // 43
-    "Floating Castle 4F",   // 44
-    "Floating Castle 5F",   // 45
-    "Castle of Ordeals 2F", // 46
-    "Castle of Ordeals 3F", // 47
-    "Sea Shrine 2F",        // 48
-    "Sea Shrine 3F",        // 49
-    "Sea Shrine 4F",        // 50
-    "Sea Shrine 5F",        // 51
-    "Temple of Fiends Past 1F", // 52
-    "Temple of Fiends Past 2F", // 53
-    "Temple of Fiends Past 3F", // 54
-    "Temple of Fiends Past B1", // 55
-    "Temple of Fiends Past B2", // 56
-    "Temple of Fiends Past B3", // 57
-    "Temple of Fiends Past B4", // 58
-    "Chaos Chamber",        // 59
-    "Caravan",              // 60
-    "Conelia Treasury",     // 61
-    "Special Map 2",        // 62
-    "Special Map 3"         // 63
-};
 
 bool MapLoader::load_all_maps(const DataLoader* loader) {
     bool ok = true;
@@ -194,7 +128,7 @@ bool MapLoader::build_standard_maps(const DataLoader* loader) {
     for (uint8_t m = 0; m < 64; ++m) {
         StandardMapData sm;
         sm.map_id = m;
-        sm.name = (m < 64) ? lut_StandardMapNames[m] : ("Standard Map " + std::to_string(m));
+        sm.name = data_utils::get_standard_map_name(m);
         sm.width = 64;
         sm.height = 64;
 
