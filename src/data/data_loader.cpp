@@ -305,9 +305,9 @@ uint8_t DataLoader::get_random_encounter_formation(MapType map_type, uint8_t cur
 
     uint8_t domain_id = 0;
     if (map_type == MapType::OVERWORLD) {
-        if (vehicle == 2) { // SHIP
+        if (vehicle == static_cast<uint8_t>(VehicleType::SHIP)) { // SHIP (4)
             domain_id = 0x42; // All ocean uses Domain 0x42 (66)
-        } else if (vehicle == 3) { // CANOE
+        } else if (vehicle == static_cast<uint8_t>(VehicleType::CANOE)) { // CANOE (2)
             // River: Upper half 0x40 (64), lower half 0x41 (65)
             domain_id = (player_y < 128) ? 0x40 : 0x41;
         } else {

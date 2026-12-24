@@ -17,9 +17,12 @@ void MiniGameEngine::start_game() {
     board_[15] = 0; // Empty tile
     empty_slot_ = 15;
 
-    // Perform solvable random swaps
-    std::swap(board_[14], board_[13]);
-    empty_slot_ = 15;
+    // Perform solvable even-parity scramble using valid sliding moves
+    static const int kScrambleMoves[] = {14, 13, 12, 8, 9, 10, 14, 15, 11, 7, 6, 10, 14};
+    for (int idx : kScrambleMoves) {
+        move_tile(idx);
+    }
+    move_count_ = 0;
 }
 
 bool MiniGameEngine::move_tile(int tile_index) {

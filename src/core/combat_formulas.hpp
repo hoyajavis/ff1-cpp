@@ -69,7 +69,8 @@ PhysicalAttackResult calculate_monster_attack(
     uint8_t attack_ailment,
     uint8_t target_evade,
     uint8_t target_absorb,
-    RNG& rng
+    RNG& rng,
+    bool attacker_blind = false
 );
 
 MagicAttackResult calculate_hero_offensive_spell(

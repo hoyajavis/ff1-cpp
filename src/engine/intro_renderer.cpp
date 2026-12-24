@@ -213,6 +213,15 @@ void IntroRenderer::draw_custom_config(PixelSurface& surface, const IntroEngine&
         entries.push_back({"Shop Equip Preview", (qol && qol->shop_equip_preview) ? "[ON ]" : "[OFF]"});
         entries.push_back({"Spike Tile Cues", (qol && qol->spike_tile_subtle_cues) ? "[ON ]" : "[OFF]"});
         entries.push_back({"Exit Confirmation", (qol && qol->dungeon_exit_prompt) ? "[ON ]" : "[OFF]"});
+        std::string prompt_style = "[XBOX]";
+        if (qol) {
+            switch (qol->controller_prompt_style) {
+                case ControllerPromptStyle::XBOX: prompt_style = "[XBOX]"; break;
+                case ControllerPromptStyle::PLAYSTATION: prompt_style = "[PS]"; break;
+                case ControllerPromptStyle::NINTENDO: prompt_style = "[NINTENDO]"; break;
+            }
+        }
+        entries.push_back({"Button Prompts", prompt_style});
         std::string quicksave_str = "[SUSPEND]";
         if (qol) {
             switch (qol->quicksave_mode) {

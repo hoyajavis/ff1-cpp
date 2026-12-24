@@ -7,7 +7,7 @@ namespace ff1 {
 MapEngine::MapEngine(const DataLoader& loader, const MapLoader& map_loader, RNG& rng)
     : loader_(loader), map_loader_(map_loader), rng_(rng) {}
 
-void MapEngine::load_map(uint8_t map_id, MapType type) {
+void MapEngine::load_map(uint8_t map_id, MapType type, const GameSaveData* save) {
     current_map_id_ = map_id;
     map_type_ = type;
 
@@ -56,13 +56,13 @@ void MapEngine::load_map(uint8_t map_id, MapType type) {
         }
     }
 
-    setup_map_npcs(map_id);
+    setup_map_npcs(map_id, save);
     teleports_ = map_loader_.get_teleports();
     in_room_ = false;
     door_transition_timer_ = 0;
 }
 
-void MapEngine::setup_map_npcs(uint8_t map_id) {
+void MapEngine::setup_map_npcs(uint8_t map_id, const GameSaveData* save) {
     npcs_.clear();
     chests_.clear();
     if (map_type_ == MapType::OVERWORLD) {
@@ -86,67 +86,69 @@ void MapEngine::setup_map_npcs(uint8_t map_id) {
         } else {
             npc.dialogue = "NPC Object #" + std::to_string(obj.obj_id);
         }
-        if (loader_.get_init_game_flags().size() > obj.obj_id) {
+        if (save && save->game_flags[0] != 0) {
+            npc.active = (save->game_flags[obj.obj_id] & GameSaveData::GMFLG_OBJVISIBLE) != 0;
+        } else if (loader_.get_init_game_flags().size() > obj.obj_id) {
             npc.active = (loader_.get_init_game_flags()[obj.obj_id] & GameSaveData::GMFLG_OBJVISIBLE) != 0;
         } else {
             npc.active = true;
         }
         npc.quest_id = obj.obj_id;
 
-        // Map authentic shopkeeper NPC IDs to shop transactions
+        // Map authentic 1-based ROM shopkeeper NPC IDs (1..70) to shop transactions
         if (map_id == 0) { // Conelia Town
-            if (npc.x == 11 && npc.y == 7) { npc.shop_id = 0; npc.dialogue = "Welcome to the Weapon Shop!"; }
-            else if (npc.x == 19 && npc.y == 7) { npc.shop_id = 1; npc.dialogue = "Welcome to the Armor Shop!"; }
-            else if (npc.x == 11 && npc.y == 15) { npc.shop_id = 2; npc.dialogue = "White Magic Shop Level 1."; }
-            else if (npc.x == 19 && npc.y == 15) { npc.shop_id = 3; npc.dialogue = "Black Magic Shop Level 1."; }
-            else if (npc.x == 7 && npc.y == 21) { npc.shop_id = 100; npc.dialogue = "Conelia Inn (30 GP)."; } // Inn
-            else if (npc.x == 23 && npc.y == 21) { npc.shop_id = 101; npc.dialogue = "Conelia Clinic (40 GP)."; } // Clinic
+            if (npc.x == 11 && npc.y == 7) { npc.shop_id = 1; npc.dialogue = "Welcome to the Weapon Shop!"; }
+            else if (npc.x == 19 && npc.y == 7) { npc.shop_id = 10; npc.dialogue = "Welcome to the Armor Shop!"; }
+            else if (npc.x == 11 && npc.y == 15) { npc.shop_id = 21; npc.dialogue = "White Magic Shop Level 1."; }
+            else if (npc.x == 19 && npc.y == 15) { npc.shop_id = 31; npc.dialogue = "Black Magic Shop Level 1."; }
+            else if (npc.x == 7 && npc.y == 21) { npc.shop_id = 51; npc.dialogue = "Conelia Inn (30 GP)."; }
+            else if (npc.x == 23 && npc.y == 21) { npc.shop_id = 41; npc.dialogue = "Conelia Clinic (40 GP)."; }
         } else if (map_id == 1) { // Pravoka Town
-            if (npc.x == 15 && npc.y == 15) { npc.shop_id = 4; npc.dialogue = "Pravoka Weapon Shop."; }
-            else if (npc.x == 23 && npc.y == 15) { npc.shop_id = 5; npc.dialogue = "Pravoka Armor Shop."; }
-            else if (npc.x == 15 && npc.y == 23) { npc.shop_id = 6; npc.dialogue = "White Magic Shop Level 2."; }
-            else if (npc.x == 23 && npc.y == 23) { npc.shop_id = 7; npc.dialogue = "Black Magic Shop Level 2."; }
-            else if (npc.x == 7 && npc.y == 15) { npc.shop_id = 102; npc.dialogue = "Pravoka Inn (50 GP)."; }
-            else if (npc.x == 7 && npc.y == 23) { npc.shop_id = 103; npc.dialogue = "Pravoka Clinic (80 GP)."; }
+            if (npc.x == 15 && npc.y == 15) { npc.shop_id = 2; npc.dialogue = "Pravoka Weapon Shop."; }
+            else if (npc.x == 23 && npc.y == 15) { npc.shop_id = 11; npc.dialogue = "Pravoka Armor Shop."; }
+            else if (npc.x == 15 && npc.y == 23) { npc.shop_id = 22; npc.dialogue = "White Magic Shop Level 2."; }
+            else if (npc.x == 23 && npc.y == 23) { npc.shop_id = 32; npc.dialogue = "Black Magic Shop Level 2."; }
+            else if (npc.x == 7 && npc.y == 15) { npc.shop_id = 52; npc.dialogue = "Pravoka Inn (50 GP)."; }
+            else if (npc.x == 7 && npc.y == 23) { npc.shop_id = 42; npc.dialogue = "Pravoka Clinic (80 GP)."; }
         } else if (map_id == 2) { // Elfland Town
-            if (npc.x == 15 && npc.y == 15) { npc.shop_id = 8; npc.dialogue = "Elfland Weapon Shop."; }
-            else if (npc.x == 23 && npc.y == 15) { npc.shop_id = 9; npc.dialogue = "Elfland Armor Shop."; }
-            else if (npc.x == 15 && npc.y == 23) { npc.shop_id = 10; npc.dialogue = "White Magic Shop Level 3."; }
-            else if (npc.x == 23 && npc.y == 23) { npc.shop_id = 11; npc.dialogue = "Black Magic Shop Level 3."; }
-            else if (npc.x == 31 && npc.y == 23) { npc.shop_id = 12; npc.dialogue = "White Magic Shop Level 4."; }
-            else if (npc.x == 39 && npc.y == 23) { npc.shop_id = 13; npc.dialogue = "Black Magic Shop Level 4."; }
-            else if (npc.x == 7 && npc.y == 15) { npc.shop_id = 104; npc.dialogue = "Elfland Inn (100 GP)."; }
-            else if (npc.x == 7 && npc.y == 23) { npc.shop_id = 105; npc.dialogue = "Elfland Clinic (200 GP)."; }
+            if (npc.x == 15 && npc.y == 15) { npc.shop_id = 3; npc.dialogue = "Elfland Weapon Shop."; }
+            else if (npc.x == 23 && npc.y == 15) { npc.shop_id = 12; npc.dialogue = "Elfland Armor Shop."; }
+            else if (npc.x == 15 && npc.y == 23) { npc.shop_id = 23; npc.dialogue = "White Magic Shop Level 3."; }
+            else if (npc.x == 23 && npc.y == 23) { npc.shop_id = 33; npc.dialogue = "Black Magic Shop Level 3."; }
+            else if (npc.x == 31 && npc.y == 23) { npc.shop_id = 24; npc.dialogue = "White Magic Shop Level 4."; }
+            else if (npc.x == 39 && npc.y == 23) { npc.shop_id = 34; npc.dialogue = "Black Magic Shop Level 4."; }
+            else if (npc.x == 7 && npc.y == 15) { npc.shop_id = 53; npc.dialogue = "Elfland Inn (100 GP)."; }
+            else if (npc.x == 7 && npc.y == 23) { npc.shop_id = 43; npc.dialogue = "Elfland Clinic (200 GP)."; }
         } else if (map_id == 3) { // Melmond Town
-            if (npc.x == 15 && npc.y == 15) { npc.shop_id = 14; npc.dialogue = "Melmond Weapon Shop."; }
-            else if (npc.x == 23 && npc.y == 15) { npc.shop_id = 15; npc.dialogue = "Melmond Armor Shop."; }
-            else if (npc.x == 15 && npc.y == 23) { npc.shop_id = 16; npc.dialogue = "White Magic Shop Level 5."; }
-            else if (npc.x == 23 && npc.y == 23) { npc.shop_id = 17; npc.dialogue = "Black Magic Shop Level 5."; }
-            else if (npc.x == 7 && npc.y == 15) { npc.shop_id = 106; npc.dialogue = "Melmond Inn (100 GP)."; }
-            else if (npc.x == 7 && npc.y == 23) { npc.shop_id = 107; npc.dialogue = "Melmond Clinic (400 GP)."; }
+            if (npc.x == 15 && npc.y == 15) { npc.shop_id = 4; npc.dialogue = "Melmond Weapon Shop."; }
+            else if (npc.x == 23 && npc.y == 15) { npc.shop_id = 13; npc.dialogue = "Melmond Armor Shop."; }
+            else if (npc.x == 15 && npc.y == 23) { npc.shop_id = 25; npc.dialogue = "White Magic Shop Level 5."; }
+            else if (npc.x == 23 && npc.y == 23) { npc.shop_id = 35; npc.dialogue = "Black Magic Shop Level 5."; }
+            else if (npc.x == 7 && npc.y == 15) { npc.shop_id = 54; npc.dialogue = "Melmond Inn (100 GP)."; }
+            else if (npc.x == 7 && npc.y == 23) { npc.shop_id = 44; npc.dialogue = "Melmond Clinic (400 GP)."; }
         } else if (map_id == 4) { // Crescent Lake Town
-            if (npc.x == 15 && npc.y == 15) { npc.shop_id = 18; npc.dialogue = "Crescent Lake Weapon Shop."; }
-            else if (npc.x == 23 && npc.y == 15) { npc.shop_id = 19; npc.dialogue = "Crescent Lake Armor Shop."; }
-            else if (npc.x == 15 && npc.y == 23) { npc.shop_id = 20; npc.dialogue = "White Magic Shop Level 6."; }
-            else if (npc.x == 23 && npc.y == 23) { npc.shop_id = 21; npc.dialogue = "Black Magic Shop Level 6."; }
-            else if (npc.x == 7 && npc.y == 15) { npc.shop_id = 108; npc.dialogue = "Crescent Lake Inn (200 GP)."; }
-            else if (npc.x == 7 && npc.y == 23) { npc.shop_id = 109; npc.dialogue = "Crescent Lake Clinic (400 GP)."; }
+            if (npc.x == 15 && npc.y == 15) { npc.shop_id = 5; npc.dialogue = "Crescent Lake Weapon Shop."; }
+            else if (npc.x == 23 && npc.y == 15) { npc.shop_id = 14; npc.dialogue = "Crescent Lake Armor Shop."; }
+            else if (npc.x == 15 && npc.y == 23) { npc.shop_id = 26; npc.dialogue = "White Magic Shop Level 6."; }
+            else if (npc.x == 23 && npc.y == 23) { npc.shop_id = 36; npc.dialogue = "Black Magic Shop Level 6."; }
+            else if (npc.x == 7 && npc.y == 15) { npc.shop_id = 55; npc.dialogue = "Crescent Lake Inn (200 GP)."; }
+            else if (npc.x == 7 && npc.y == 23) { npc.shop_id = 45; npc.dialogue = "Crescent Lake Clinic (400 GP)."; }
         } else if (map_id == 5) { // Gaia Town
-            if (npc.x == 15 && npc.y == 15) { npc.shop_id = 22; npc.dialogue = "Gaia Weapon Shop."; }
-            else if (npc.x == 23 && npc.y == 15) { npc.shop_id = 23; npc.dialogue = "Gaia Armor Shop."; }
-            else if (npc.x == 15 && npc.y == 23) { npc.shop_id = 24; npc.dialogue = "White Magic Shop Level 7."; }
-            else if (npc.x == 23 && npc.y == 23) { npc.shop_id = 25; npc.dialogue = "Black Magic Shop Level 7."; }
-            else if (npc.x == 31 && npc.y == 23) { npc.shop_id = 26; npc.dialogue = "White Magic Shop Level 8."; }
-            else if (npc.x == 39 && npc.y == 23) { npc.shop_id = 27; npc.dialogue = "Black Magic Shop Level 8."; }
-            else if (npc.x == 7 && npc.y == 15) { npc.shop_id = 110; npc.dialogue = "Gaia Inn (500 GP)."; }
-            else if (npc.x == 7 && npc.y == 23) { npc.shop_id = 111; npc.dialogue = "Gaia Clinic (800 GP)."; }
+            if (npc.x == 15 && npc.y == 15) { npc.shop_id = 6; npc.dialogue = "Gaia Weapon Shop."; }
+            else if (npc.x == 23 && npc.y == 15) { npc.shop_id = 15; npc.dialogue = "Gaia Armor Shop."; }
+            else if (npc.x == 15 && npc.y == 23) { npc.shop_id = 27; npc.dialogue = "White Magic Shop Level 7."; }
+            else if (npc.x == 23 && npc.y == 23) { npc.shop_id = 37; npc.dialogue = "Black Magic Shop Level 7."; }
+            else if (npc.x == 31 && npc.y == 23) { npc.shop_id = 29; npc.dialogue = "White Magic Shop Level 8."; }
+            else if (npc.x == 39 && npc.y == 23) { npc.shop_id = 39; npc.dialogue = "Black Magic Shop Level 8."; }
+            else if (npc.x == 7 && npc.y == 15) { npc.shop_id = 56; npc.dialogue = "Gaia Inn (500 GP)."; }
+            else if (npc.x == 7 && npc.y == 23) { npc.shop_id = 46; npc.dialogue = "Gaia Clinic (800 GP)."; }
         } else if (map_id == 6) { // Onrac Town
-            if (npc.x == 15 && npc.y == 15) { npc.shop_id = 28; npc.dialogue = "Onrac Weapon Shop."; }
-            else if (npc.x == 23 && npc.y == 15) { npc.shop_id = 29; npc.dialogue = "Onrac Armor Shop."; }
-            else if (npc.x == 15 && npc.y == 23) { npc.shop_id = 30; npc.dialogue = "White Magic Shop Level 7."; }
-            else if (npc.x == 23 && npc.y == 23) { npc.shop_id = 31; npc.dialogue = "Black Magic Shop Level 7."; }
-            else if (npc.x == 7 && npc.y == 15) { npc.shop_id = 112; npc.dialogue = "Onrac Inn (300 GP)."; }
-            else if (npc.x == 7 && npc.y == 23) { npc.shop_id = 113; npc.dialogue = "Onrac Clinic (750 GP)."; }
+            if (npc.x == 15 && npc.y == 15) { npc.shop_id = 7; npc.dialogue = "Onrac Weapon Shop."; }
+            else if (npc.x == 23 && npc.y == 15) { npc.shop_id = 16; npc.dialogue = "Onrac Armor Shop."; }
+            else if (npc.x == 15 && npc.y == 23) { npc.shop_id = 28; npc.dialogue = "White Magic Shop Level 7."; }
+            else if (npc.x == 23 && npc.y == 23) { npc.shop_id = 38; npc.dialogue = "Black Magic Shop Level 7."; }
+            else if (npc.x == 7 && npc.y == 15) { npc.shop_id = 57; npc.dialogue = "Onrac Inn (300 GP)."; }
+            else if (npc.x == 7 && npc.y == 23) { npc.shop_id = 47; npc.dialogue = "Onrac Clinic (750 GP)."; }
         } else if (map_id == 60) { // Caravan
             npc.shop_id = 70; // Authentic Caravan shop ID (Shop 70)
             npc.dialogue = "Welcome to the Desert Caravan! Look at this rare item.";
@@ -252,6 +254,15 @@ void MapEngine::setup_map_npcs(uint8_t map_id) {
     }
 }
 
+void MapEngine::sync_npcs_with_save(const GameSaveData& save_data) {
+    if (save_data.game_flags[0] == 0) return;
+    for (auto& npc : npcs_) {
+        if (npc.id < 255) {
+            npc.active = (save_data.game_flags[npc.id] & GameSaveData::GMFLG_OBJVISIBLE) != 0;
+        }
+    }
+}
+
 uint8_t MapEngine::get_tile_at(int x, int y) const {
     if (map_type_ == MapType::OVERWORLD) {
         x = (x + width_) % width_;
@@ -352,8 +363,8 @@ bool MapEngine::can_move_to(int x, int y, VehicleType vehicle, const GameSaveDat
                 // bit 2 = no ship (0 means can sail), bit 5 = dock ship
                 return ((prop0 & 0x04) == 0) || ((prop0 & 0x20) != 0);
             } else if (vehicle == VehicleType::CANOE) {
-                // River tiles or walk tiles with canoe
-                return (tile_idx == 4 || (prop0 & 0x01) == 0);
+                // ROM OWTP_NOCANOE (bit 1 == 0) or walkable land tiles (bit 0 == 0)
+                return ((prop0 & 0x02) == 0) || ((prop0 & 0x01) == 0);
             } else if (vehicle == VehicleType::AIRSHIP) {
                 return true;
             }
@@ -500,7 +511,9 @@ bool MapEngine::move_player(Direction dir, GameSaveData& save_data, std::string&
             // 3. Disembarking from the Ship
             uint8_t dest_tile = get_tile_at(target_x, target_y);
             size_t dest_idx = static_cast<size_t>(dest_tile & 0x7F);
-            if (dest_idx != 3) { // Attempting to move onto land or port
+            const auto& bank_00 = loader_.get_chr_bank_00();
+            bool is_sailable = (bank_00.size() >= 0x0100) ? ((bank_00[dest_idx * 2] & 0x04) == 0) : (dest_idx == 3);
+            if (!is_sailable || is_port_tile(target_x, target_y)) { // Attempting to move onto land or port
                 if (!is_port_tile(target_x, target_y)) {
                     out_message = "The Ship can only dock at a stone port!";
                     return false;

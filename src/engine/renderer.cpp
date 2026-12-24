@@ -238,8 +238,8 @@ void Renderer::render_widescreen_sidebars(
     bool vitals_enabled = (qol != nullptr) ? qol->ambient_party_vitals_hud : true;
     if (vitals_enabled) {
         // Deep modern dark slate panel
-        UIRenderer::draw_rect(full_surface, 0, 0, 84, 240, 0xFF0D1117);
-        UIRenderer::draw_rect(full_surface, 84, 0, 1, 240, 0xFF30363D);
+        UIRenderer::draw_rect(full_surface, 0, 0, 84, height_, 0xFF0D1117);
+        UIRenderer::draw_rect(full_surface, 84, 0, 1, height_, 0xFF30363D);
 
         // Header
         Font::draw_string_px(full_surface, 22, 6, "PARTY", 0xFFE5C07B);
@@ -323,17 +323,20 @@ void Renderer::render_widescreen_sidebars(
     // --- RIGHT SIDEBAR: Real-Time Visited-Tile Auto-Map & Clean Area Info (FEAT-502) ---
     bool map_enabled = (qol != nullptr) ? qol->ambient_dungeon_automap : true;
     if (map_enabled) {
+        int right_x = width_ - 84;
+        int dx = right_x - 342;
+
         // Deep modern dark slate panel
-        UIRenderer::draw_rect(full_surface, 342, 0, 84, 240, 0xFF0D1117);
-        UIRenderer::draw_rect(full_surface, 341, 0, 1, 240, 0xFF30363D);
+        UIRenderer::draw_rect(full_surface, right_x, 0, 84, height_, 0xFF0D1117);
+        UIRenderer::draw_rect(full_surface, right_x - 1, 0, 1, height_, 0xFF30363D);
 
         // Header
-        Font::draw_string_px(full_surface, 372, 6, "MAP", 0xFF58A6FF);
+        Font::draw_string_px(full_surface, 372 + dx, 6, "MAP", 0xFF58A6FF);
 
         // 64x64 Mini-map viewport
-        UIRenderer::draw_rect(full_surface, 350, 18, 68, 68, 0xFF30363D);
-        UIRenderer::draw_rect(full_surface, 351, 19, 66, 66, 0xFF161B22);
-        UIRenderer::draw_rect(full_surface, 352, 20, 64, 64, 0xFF05080E);
+        UIRenderer::draw_rect(full_surface, 350 + dx, 18, 68, 68, 0xFF30363D);
+        UIRenderer::draw_rect(full_surface, 351 + dx, 19, 66, 66, 0xFF161B22);
+        UIRenderer::draw_rect(full_surface, 352 + dx, 20, 64, 64, 0xFF05080E);
 
         uint8_t cur_map = map.get_current_map_id();
         int visited_count = 0;
@@ -344,7 +347,7 @@ void Renderer::render_widescreen_sidebars(
                         visited_count++;
                         uint8_t tile = map.get_tile_at(tx, ty);
                         uint32_t col = (tile == 0) ? 0xFF388BFD : 0xFF21262D;
-                        full_surface.set_pixel(352 + tx, 20 + ty, col);
+                        full_surface.set_pixel(352 + dx + tx, 20 + ty, col);
                     }
                 }
             }
@@ -353,49 +356,49 @@ void Renderer::render_widescreen_sidebars(
             int px = std::min(63, std::max(0, static_cast<int>(save_data.player_x)));
             int py = std::min(63, std::max(0, static_cast<int>(save_data.player_y)));
             uint32_t pcol = ((frame_counter_ / 15) % 2 == 0) ? 0xFFE5C07B : 0xFFF0883E;
-            full_surface.set_pixel(352 + px, 20 + py, pcol);
+            full_surface.set_pixel(352 + dx + px, 20 + py, pcol);
         }
 
         // Section Divider
-        UIRenderer::draw_rect(full_surface, 348, 92, 72, 1, 0xFF30363D);
+        UIRenderer::draw_rect(full_surface, 348 + dx, 92, 72, 1, 0xFF30363D);
 
         // Location Name (cleanly formatted, wrapping if necessary)
-        Font::draw_string_px(full_surface, 348, 98, "LOCATION", 0xFF58A6FF);
+        Font::draw_string_px(full_surface, 348 + dx, 98, "LOCATION", 0xFF58A6FF);
         std::string mname = map.get_map_name();
         if (mname.size() > 9) {
-            Font::draw_string_px(full_surface, 348, 110, mname.substr(0, 9), 0xFFF0F6FC);
-            Font::draw_string_px(full_surface, 348, 120, mname.substr(9, 9), 0xFFF0F6FC);
+            Font::draw_string_px(full_surface, 348 + dx, 110, mname.substr(0, 9), 0xFFF0F6FC);
+            Font::draw_string_px(full_surface, 348 + dx, 120, mname.substr(9, 9), 0xFFF0F6FC);
         } else {
-            Font::draw_string_px(full_surface, 348, 110, mname, 0xFFF0F6FC);
+            Font::draw_string_px(full_surface, 348 + dx, 110, mname, 0xFFF0F6FC);
         }
 
         // Coordinates & Zone Information
-        UIRenderer::draw_rect(full_surface, 348, 136, 72, 1, 0xFF21262D);
+        UIRenderer::draw_rect(full_surface, 348 + dx, 136, 72, 1, 0xFF21262D);
         std::string pos_str = "X:" + std::to_string(save_data.player_x) + " Y:" + std::to_string(save_data.player_y);
-        Font::draw_string_px(full_surface, 348, 142, pos_str, 0xFF8B949E);
+        Font::draw_string_px(full_surface, 348 + dx, 142, pos_str, 0xFF8B949E);
 
         // Zone Status Badge
-        Font::draw_string_px(full_surface, 348, 158, "ZONE", 0xFF8B949E);
+        Font::draw_string_px(full_surface, 348 + dx, 158, "ZONE", 0xFF8B949E);
         if (map.get_map_type() == MapType::STANDARD_MAP && (cur_map <= 10 || cur_map == 17 || cur_map == 60)) {
-            Font::draw_string_px(full_surface, 348, 170, "TOWN", 0xFF3FB950);
+            Font::draw_string_px(full_surface, 348 + dx, 170, "TOWN", 0xFF3FB950);
         } else if (map.get_map_type() == MapType::OVERWORLD) {
-            Font::draw_string_px(full_surface, 348, 170, "FIELD", 0xFFD29922);
+            Font::draw_string_px(full_surface, 348 + dx, 170, "FIELD", 0xFFD29922);
         } else {
-            Font::draw_string_px(full_surface, 348, 170, "DUNGEON", 0xFFF85149);
+            Font::draw_string_px(full_surface, 348 + dx, 170, "DUNGEON", 0xFFF85149);
         }
 
         // Explored Progress
-        UIRenderer::draw_rect(full_surface, 348, 186, 72, 1, 0xFF21262D);
-        Font::draw_string_px(full_surface, 348, 192, "EXPLORED", 0xFF8B949E);
+        UIRenderer::draw_rect(full_surface, 348 + dx, 186, 72, 1, 0xFF21262D);
+        Font::draw_string_px(full_surface, 348 + dx, 192, "EXPLORED", 0xFF8B949E);
         int explored_pct = std::min(100, (visited_count * 100) / 512);
         std::string exp_str = std::to_string(explored_pct) + " %";
-        Font::draw_string_px(full_surface, 348, 204, exp_str, 0xFFF0F6FC);
+        Font::draw_string_px(full_surface, 348 + dx, 204, exp_str, 0xFFF0F6FC);
 
         // Explored Progress Mini-Bar
-        UIRenderer::draw_rect(full_surface, 348, 218, 68, 3, 0xFF21262D);
+        UIRenderer::draw_rect(full_surface, 348 + dx, 218, 68, 3, 0xFF21262D);
         int exp_w = (explored_pct * 68) / 100;
         if (exp_w > 0) {
-            UIRenderer::draw_rect(full_surface, 348, 218, exp_w, 3, 0xFF238636);
+            UIRenderer::draw_rect(full_surface, 348 + dx, 218, exp_w, 3, 0xFF238636);
         }
     }
 }

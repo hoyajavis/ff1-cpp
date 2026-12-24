@@ -222,12 +222,12 @@ void BattleFXManager::spawn_spell_particles(float target_x, float target_y, uint
         base_color = 0xFFD2A8FF; // Purple
     } else if (spell_element & 0x08) { // Death / Rub
         base_color = 0xFFFF7B72; // Dark Red
-    } else if (spell_element & 0x10) { // Lightning / Lit
-        base_color = 0xFFFFDF5D; // Bright Yellow
+    } else if (spell_element & 0x10) { // Fire
+        base_color = 0xFFFFA657; // Flame Orange
     } else if (spell_element & 0x20) { // Ice
         base_color = 0xFFA5D6FF; // Frost Cyan
-    } else if (spell_element & 0x40) { // Fire
-        base_color = 0xFFFFA657; // Flame Orange
+    } else if (spell_element & 0x40) { // Lightning / Lit
+        base_color = 0xFFFFDF5D; // Bright Yellow
     }
 
     for (uint8_t i = 0; i < count; ++i) {

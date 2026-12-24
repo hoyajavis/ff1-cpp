@@ -303,20 +303,14 @@ MenuAction MenuEngine::handle_input(
     }
 
     if (current_state_ == MenuState::ITEM_MENU) {
-        int key_item_count = 0;
-        for (size_t k = 0; k < static_cast<size_t>(KeyItem::COUNT); ++k) {
-            if (save_data.key_items_and_flags[k] > 0) {
-                key_item_count++;
-            }
-        }
-
-        int max_items = 0;
-        if (item_tab_ == ItemTab::CONSUMABLES) {
-            max_items = 6;
-        } else if (item_tab_ == ItemTab::KEY_ITEMS) {
-            max_items = key_item_count;
-        } else { // ALL
-            max_items = 6 + key_item_count;
+        auto entries = build_item_menu_entries(save_data, item_tab_);
+        int max_items = static_cast<int>(entries.size());
+        if (max_items == 0) {
+            item_cursor_ = 0;
+            item_scroll_offset_ = 0;
+        } else if (item_cursor_ >= max_items) {
+            item_cursor_ = static_cast<uint8_t>(max_items - 1);
+            if (item_cursor_ < item_scroll_offset_) item_scroll_offset_ = item_cursor_;
         }
 
         if (key == InputKey::LEFT) {
@@ -352,43 +346,21 @@ MenuAction MenuEngine::handle_input(
                 action = MenuAction::SOUND_MOVE;
             }
         } else if (key == InputKey::CONFIRM) {
-            if (item_tab_ == ItemTab::KEY_ITEMS) {
-                size_t ki_idx = item_cursor_;
-                size_t count = 0;
-                for (size_t k = 0; k < static_cast<size_t>(KeyItem::COUNT); ++k) {
-                    if (save_data.key_items_and_flags[k] > 0) {
-                        if (count == ki_idx) {
-                            KeyItemInfo info = get_key_item_info(static_cast<KeyItem>(k));
-                            out_msg = info.name + ": " + info.description;
-                            break;
-                        }
-                        count++;
-                    }
-                }
-                action = MenuAction::SOUND_SEL;
-            } else { // ALL or CONSUMABLES
-                if (item_cursor_ < 3) { // HEAL, PURE, SOFT
+            if (max_items > 0) {
+                const auto& entry = entries[item_cursor_];
+                if (entry.is_key) {
+                    KeyItemInfo info = get_key_item_info(entry.key_item);
+                    out_msg = info.name + ": " + info.description;
+                    action = MenuAction::SOUND_SEL;
+                } else if ((entry.consumable_id >= 0 && entry.consumable_id < 3) || entry.consumable_id == 6) {
+                    selected_consumable_id_ = entry.consumable_id;
                     current_state_ = MenuState::ITEM_TARGET_SELECT;
                     target_char_cursor_ = 0;
                     action = MenuAction::SOUND_SEL;
-                } else if (item_cursor_ < 6) { // TENT, CABIN, HOUSE
-                    camping_type_ = item_cursor_ - 3;
+                } else if (entry.consumable_id >= 3 && entry.consumable_id < 6) {
+                    camping_type_ = static_cast<uint8_t>(entry.consumable_id - 3);
                     current_state_ = MenuState::CAMPING_SAVE_PROMPT;
                     camping_confirm_cursor_ = 0;
-                    action = MenuAction::SOUND_SEL;
-                } else { // Key items in ALL tab
-                    size_t ki_idx = item_cursor_ - 6;
-                    size_t count = 0;
-                    for (size_t k = 0; k < static_cast<size_t>(KeyItem::COUNT); ++k) {
-                        if (save_data.key_items_and_flags[k] > 0) {
-                            if (count == ki_idx) {
-                                KeyItemInfo info = get_key_item_info(static_cast<KeyItem>(k));
-                                out_msg = info.name + ": " + info.description;
-                                break;
-                            }
-                            count++;
-                        }
-                    }
                     action = MenuAction::SOUND_SEL;
                 }
             }
@@ -407,8 +379,21 @@ MenuAction MenuEngine::handle_input(
             target_char_cursor_ = (target_char_cursor_ + 1) % 4;
             action = MenuAction::SOUND_MOVE;
         } else if (key == InputKey::CONFIRM) {
-            bool used = use_consumable_potion(save_data, item_cursor_, target_char_cursor_, out_msg);
+            bool used = false;
+            if (selected_consumable_id_ == 6) {
+                used = use_mana_crystal(save_data, target_char_cursor_, 0, out_msg);
+            } else if (selected_consumable_id_ >= 0 && selected_consumable_id_ < 3) {
+                used = use_consumable_potion(save_data, static_cast<uint8_t>(selected_consumable_id_), target_char_cursor_, out_msg);
+            }
             if (used) {
+                auto entries = build_item_menu_entries(save_data, item_tab_);
+                if (entries.empty()) {
+                    item_cursor_ = 0;
+                    item_scroll_offset_ = 0;
+                } else if (item_cursor_ >= entries.size()) {
+                    item_cursor_ = static_cast<uint8_t>(entries.size() - 1);
+                    if (item_cursor_ < item_scroll_offset_) item_scroll_offset_ = item_cursor_;
+                }
                 action = MenuAction::SOUND_CAST;
                 current_state_ = MenuState::ITEM_MENU;
             } else {
@@ -752,6 +737,37 @@ void MenuEngine::reorder_party_lineup(GameSaveData& save_data, size_t slot_a, si
     if (slot_a < 4 && slot_b < 4 && slot_a != slot_b) {
         std::swap(save_data.party[slot_a], save_data.party[slot_b]);
     }
+}
+
+std::vector<ItemMenuEntry> MenuEngine::build_item_menu_entries(const GameSaveData& save_data, ItemTab tab) {
+    std::vector<ItemMenuEntry> item_entries;
+
+    if (tab == ItemTab::ALL || tab == ItemTab::CONSUMABLES) {
+        auto push_cons = [&](const std::string& label, uint8_t qty, int cons_id) {
+            if (qty > 0 || tab == ItemTab::CONSUMABLES) {
+                item_entries.push_back({label + " *" + std::to_string(qty), cons_id, KeyItem::COUNT, false});
+            }
+        };
+        push_cons("HEAL",  save_data.consumables.heal_potions, 0);
+        push_cons("PURE",  save_data.consumables.pure_potions, 1);
+        push_cons("SOFT",  save_data.consumables.soft_potions, 2);
+        push_cons("TENT",  save_data.consumables.tents,        3);
+        push_cons("CABIN", save_data.consumables.cabins,       4);
+        push_cons("HOUSE", save_data.consumables.houses,       5);
+        if (save_data.consumables.mana_crystals > 0 || tab == ItemTab::CONSUMABLES) {
+            item_entries.push_back({"MANA  *" + std::to_string(save_data.consumables.mana_crystals), 6, KeyItem::COUNT, false});
+        }
+    }
+    if (tab == ItemTab::ALL || tab == ItemTab::KEY_ITEMS) {
+        for (size_t k = 0; k < static_cast<size_t>(KeyItem::COUNT); ++k) {
+            if (save_data.key_items_and_flags[k] > 0) {
+                KeyItemInfo info = get_key_item_info(static_cast<KeyItem>(k));
+                item_entries.push_back({info.name, -1, static_cast<KeyItem>(k), true});
+            }
+        }
+    }
+
+    return item_entries;
 }
 
 uint8_t MenuEngine::get_total_discovered_monsters(const GameSaveData& save_data) {

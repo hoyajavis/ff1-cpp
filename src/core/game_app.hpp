@@ -99,6 +99,7 @@ private:
     void update(float dt);
     void render();
     void sync_live_settings();
+    void reset_to_title_screen(bool play_prelude = true);
 
     // Scene-specific input handlers
     void handle_global_hotkeys();

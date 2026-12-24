@@ -51,7 +51,8 @@ public:
     MapEngine(MapEngine&&) = delete;
     MapEngine& operator=(MapEngine&&) = delete;
 
-    void load_map(uint8_t map_id, MapType type);
+    void load_map(uint8_t map_id, MapType type, const GameSaveData* save = nullptr);
+    void sync_npcs_with_save(const GameSaveData& save_data);
 
     bool is_port_tile(int x, int y) const;
     bool can_land_airship(int x, int y) const;
@@ -156,7 +157,7 @@ private:
     std::vector<MapChest> chests_;
     std::vector<TeleportEntry> teleports_;
 
-    void setup_map_npcs(uint8_t map_id);
+    void setup_map_npcs(uint8_t map_id, const GameSaveData* save = nullptr);
 };
 
 } // namespace ff1

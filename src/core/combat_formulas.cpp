@@ -46,8 +46,8 @@ PhysicalAttackResult calculate_hero_attack(
             int base_dmg = std::max(1, effective_dmg - target_absorb);
             int hit_dmg = base_dmg + (rng.next_byte() % (base_dmg + 1));
 
-            uint8_t crit_rate = bug_fixes_enabled ? hero.stats.crit_rate : hero.weapons[0];
-            if (rng.next_byte() <= crit_rate) {
+            uint8_t crit_rate = bug_fixes_enabled ? hero.stats.crit_rate : (hero.weapons[0] == 0xFF ? 0 : hero.weapons[0]);
+            if (rng.next_byte() < crit_rate) {
                 hit_dmg += effective_dmg;
                 result.is_crit = true;
             }
@@ -66,16 +66,18 @@ PhysicalAttackResult calculate_monster_attack(
     uint8_t attack_ailment,
     uint8_t target_evade,
     uint8_t target_absorb,
-    RNG& rng
+    RNG& rng,
+    bool attacker_blind
 ) {
     PhysicalAttackResult result;
     for (int h = 0; h < num_hits; ++h) {
         int hit_chance = 168 + hit_rate - target_evade;
+        if (attacker_blind) hit_chance -= 40;
         if (rng.next_byte() <= hit_chance) {
             result.hits_landed++;
             int base_dmg = std::max(1, damage - target_absorb);
             int hit_dmg = base_dmg + (rng.next_byte() % (base_dmg + 1));
-            if (rng.next_byte() <= crit_rate) {
+            if (rng.next_byte() < crit_rate) {
                 hit_dmg += damage;
                 result.is_crit = true;
             }
@@ -102,9 +104,9 @@ MagicAttackResult calculate_hero_offensive_spell(
 ) {
     MagicAttackResult res;
 
-    // Check Undead Vulnerability for HARM
-    if (spell.element & 0x04) { // Dia/Harm series
-        if (!(target_category & 0x01)) { // Not undead
+    // Check Undead Vulnerability for HARM (effect == 0x02)
+    if (spell.effect == 0x02) { // Dia/Harm series
+        if (!(target_category & Category::UNDEAD)) { // Not undead (0x08)
             res.is_ineffective = true;
             return res;
         }
@@ -183,6 +185,9 @@ StatusSpellResult calculate_status_spell(
         status_to_apply = Status::STONE;
     } else if (spell_id == 37 || spell_id == 45 || spell_id == 46 || spell_id == 62) {
         status_to_apply = Status::DEATH;
+    }
+    if (status_to_apply == 0 && spell.effect == 0x03) {
+        status_to_apply = spell.effectivity; // Monster status skills 66..91 store exact Status::* bitmask
     }
 
     // 3. Roll Hit vs Target Magic Defense & Resistances

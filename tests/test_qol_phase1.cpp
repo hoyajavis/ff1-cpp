@@ -99,8 +99,9 @@ void test_spell_bug_fixes() {
             BattleAction{ActionType::ATTACK, 3, true, 0, 0}
         };
         battle.process_turn(actions, save);
-        FF1_ASSERT(save.party[0].stats.damage == initial_war_dmg + 14);
-        std::cout << "  -> TMPR (Fixed): Damage increased from " << (int)initial_war_dmg << " to " << (int)save.party[0].stats.damage << " (+14)" << std::endl;
+        FF1_ASSERT(battle.get_hero_buffs(0).damage == 14);
+        FF1_ASSERT(save.party[0].stats.damage == initial_war_dmg);
+        std::cout << "  -> TMPR (Fixed): In-battle damage buff +14 (save unchanged at " << (int)save.party[0].stats.damage << ")" << std::endl;
     }
 
     // --- TEST 2: TMPR with Purist NES (Bug ON) ---
@@ -119,6 +120,7 @@ void test_spell_bug_fixes() {
             BattleAction{ActionType::ATTACK, 3, true, 0, 0}
         };
         battle.process_turn(actions, save);
+        FF1_ASSERT(battle.get_hero_buffs(0).damage == 0);
         FF1_ASSERT(save.party[0].stats.damage == current_war_dmg); // No change under authentic bug
         std::cout << "  -> TMPR (Purist NES Bug): Damage unchanged at " << (int)save.party[0].stats.damage << std::endl;
     }
@@ -140,9 +142,11 @@ void test_spell_bug_fixes() {
             BattleAction{ActionType::ATTACK, 3, true, 0, 0}
         };
         battle.process_turn(actions, save);
-        FF1_ASSERT(save.party[1].stats.damage == initial_blm_dmg + 16);
-        FF1_ASSERT(save.party[1].stats.hit_rate == initial_blm_hit + 40);
-        std::cout << "  -> SABR (Fixed): BLM Damage +16 (" << (int)save.party[1].stats.damage << "), Hit +40 (" << (int)save.party[1].stats.hit_rate << ")" << std::endl;
+        FF1_ASSERT(battle.get_hero_buffs(1).damage == 16);
+        FF1_ASSERT(battle.get_hero_buffs(1).hit_rate == 40);
+        FF1_ASSERT(save.party[1].stats.damage == initial_blm_dmg);
+        FF1_ASSERT(save.party[1].stats.hit_rate == initial_blm_hit);
+        std::cout << "  -> SABR (Fixed): BLM in-battle Damage +16, Hit +40 (save unchanged)" << std::endl;
     }
 
     // --- TEST 4: LOCK with bug fixes ON vs Purist ---

@@ -146,34 +146,14 @@ bool EquipmentManager::toggle_equipment_slot(PartyCharacter& hero, uint8_t slot_
 void EquipmentManager::trade_equipment_slots(PartyCharacter& hero_a, uint8_t slot_a, PartyCharacter& hero_b, uint8_t slot_b, const DataLoader& loader) {
     if (slot_a < 4 && slot_b < 4) {
         std::swap(hero_a.weapons[slot_a], hero_b.weapons[slot_b]);
-        std::swap(hero_a.weapon_equipped[slot_a], hero_b.weapon_equipped[slot_b]);
-        // If recipient cannot equip, clear equipped flag
-        if (hero_a.weapons[slot_a] != 0xFF && hero_a.weapon_equipped[slot_a]) {
-            if (!DataLoader::can_class_equip_weapon(hero_a.char_class, hero_a.weapons[slot_a])) {
-                hero_a.weapon_equipped[slot_a] = false;
-            }
-        }
-        if (hero_b.weapons[slot_b] != 0xFF && hero_b.weapon_equipped[slot_b]) {
-            if (!DataLoader::can_class_equip_weapon(hero_b.char_class, hero_b.weapons[slot_b])) {
-                hero_b.weapon_equipped[slot_b] = false;
-            }
-        }
+        hero_a.weapon_equipped[slot_a] = false;
+        hero_b.weapon_equipped[slot_b] = false;
     } else if (slot_a >= 4 && slot_b >= 4) {
         size_t a_idx = slot_a - 4;
         size_t b_idx = slot_b - 4;
         std::swap(hero_a.armors[a_idx], hero_b.armors[b_idx]);
-        std::swap(hero_a.armor_equipped[a_idx], hero_b.armor_equipped[b_idx]);
-        // If recipient cannot equip, clear equipped flag
-        if (hero_a.armors[a_idx] != 0xFF && hero_a.armor_equipped[a_idx]) {
-            if (!DataLoader::can_class_equip_armor(hero_a.char_class, hero_a.armors[a_idx])) {
-                hero_a.armor_equipped[a_idx] = false;
-            }
-        }
-        if (hero_b.armors[b_idx] != 0xFF && hero_b.armor_equipped[b_idx]) {
-            if (!DataLoader::can_class_equip_armor(hero_b.char_class, hero_b.armors[b_idx])) {
-                hero_b.armor_equipped[b_idx] = false;
-            }
-        }
+        hero_a.armor_equipped[a_idx] = false;
+        hero_b.armor_equipped[b_idx] = false;
     }
     recalculate_hero_stats(hero_a, loader);
     recalculate_hero_stats(hero_b, loader);
@@ -242,8 +222,8 @@ EquipStatDiff EquipmentManager::calculate_armor_diff(const PartyCharacter& hero,
 
     PartyCharacter sim_hero = hero;
     uint8_t atype = DataLoader::get_armor_type(armor_id);
-    // Find slot or replace same armor type
-    int target_slot = 0;
+    // Find equipped same armor type, else empty slot, else unequipped slot, else slot 0
+    int target_slot = -1;
     for (size_t s = 0; s < 4; ++s) {
         if (sim_hero.armors[s] != 0xFF && sim_hero.armor_equipped[s]) {
             if (DataLoader::get_armor_type(sim_hero.armors[s]) == atype) {
@@ -252,6 +232,23 @@ EquipStatDiff EquipmentManager::calculate_armor_diff(const PartyCharacter& hero,
             }
         }
     }
+    if (target_slot < 0) {
+        for (size_t s = 0; s < 4; ++s) {
+            if (sim_hero.armors[s] == 0xFF) {
+                target_slot = static_cast<int>(s);
+                break;
+            }
+        }
+    }
+    if (target_slot < 0) {
+        for (size_t s = 0; s < 4; ++s) {
+            if (!sim_hero.armor_equipped[s]) {
+                target_slot = static_cast<int>(s);
+                break;
+            }
+        }
+    }
+    if (target_slot < 0) target_slot = 0;
     sim_hero.armors[target_slot] = armor_id;
     sim_hero.armor_equipped[target_slot] = true;
     recalculate_hero_stats(sim_hero, loader);

@@ -4,6 +4,7 @@
 #include "triage_helper.hpp"
 #include <iostream>
 #include <array>
+#include <filesystem>
 
 namespace ff1 {
 
@@ -65,7 +66,7 @@ bool GameApp::init(const std::string& base_data_path, const std::string& mod_pat
     map_engine_.load_map(0, MapType::OVERWORLD);
     audio_.play_music(MusicTrack::PRELUDE);
 
-    dialogue_msg_ = "WASD: move, SPACE: act, B: battle, C: cutscene, P: puzzle, M: menu, T: title";
+    dialogue_msg_ = "WASD: move, SPACE: act, F9: battle, C: cutscene, P: puzzle, M: menu, T: title";
     dialogue_msg_timer_ = 360; // 6 seconds for startup help text
     in_battle_ = false;
     running_ = true;
@@ -116,8 +117,10 @@ void GameApp::process_input() {
     input_.update();
 
     if (input_.was_just_pressed(SDL_SCANCODE_ESCAPE)) {
-        running_ = false;
-        return;
+        if (get_current_scene() == SceneState::FIELD && !map_engine_.is_dialogue_active()) {
+            running_ = false;
+            return;
+        }
     }
 
     if (intro_engine_.get_state() != IntroState::COMPLETE) {
@@ -139,11 +142,30 @@ void GameApp::process_input() {
     }
 }
 
+void GameApp::reset_to_title_screen(bool play_prelude) {
+    menu_engine_.close_menu();
+    minigame_.close_game();
+    cutscene_.end_cutscene();
+    map_engine_.close_dialogue();
+    transition_engine_.cancel();
+    in_battle_ = false;
+    pending_battle_id_ = -1;
+    pending_battle_formation_ = -1;
+    dialogue_msg_.clear();
+    dialogue_msg_timer_ = 0;
+    timer_.set_speed_multiplier(1.0f);
+    std::error_code ec;
+    has_save_ = std::filesystem::exists("ff1_save.sav", ec);
+    intro_engine_.reset_to_title();
+    if (play_prelude) {
+        audio_.play_music(MusicTrack::PRELUDE);
+    }
+}
+
 void GameApp::handle_global_hotkeys() {
     // Return to Title Screen (T)
     if (input_.was_just_pressed(SDL_SCANCODE_T)) {
-        intro_engine_.reset_to_title();
-        audio_.play_music(MusicTrack::PRELUDE);
+        reset_to_title_screen(true);
     }
 
     // Trigger 15-Puzzle Mini-Game (P)
@@ -210,14 +232,22 @@ void GameApp::handle_intro_input() {
             audio_.play_music(MusicTrack::OVERWORLD);
             audio_.play_sfx(SoundEffect::SELECT);
         } else if (act == IntroAction::CONTINUE_GAME) {
+            bool load_ok = false;
             if (has_suspend) {
                 if (qol_settings_.quicksave_mode == QuicksaveMode::SUSPEND) {
-                    SaveSystem::load_and_consume_suspend("quicksave.sav", game_save_);
+                    load_ok = SaveSystem::load_and_consume_suspend("quicksave.sav", game_save_);
                 } else {
-                    SaveSystem::load_game("quicksave.sav", game_save_);
+                    load_ok = SaveSystem::load_game("quicksave.sav", game_save_);
                 }
             } else {
-                save_system_.load_game("ff1_save.sav", game_save_);
+                load_ok = save_system_.load_game("ff1_save.sav", game_save_);
+            }
+            if (!load_ok) {
+                reset_to_title_screen(true);
+                dialogue_msg_ = "Failed to load save file.";
+                dialogue_msg_timer_ = 180;
+                audio_.play_sfx(SoundEffect::ERROR_BUZZ);
+                return;
             }
             if (game_save_.in_overworld) {
                 map_engine_.load_map(0, MapType::OVERWORLD);
@@ -271,15 +301,13 @@ void GameApp::handle_menu_input() {
         else if (mact == MenuAction::SOUND_SEL) audio_.play_sfx(SoundEffect::SELECT);
         else if (mact == MenuAction::SOUND_CANCEL) audio_.play_sfx(SoundEffect::CURSOR_MOVE);
         else if (mact == MenuAction::SOUND_CAST) audio_.play_sfx(SoundEffect::SPELL_CAST);
-        else if (mact == MenuAction::SAVE_GAME_TRIGGERED) audio_.play_sfx(SoundEffect::FANFARE);
-        else if (mact == MenuAction::QUICKSAVE_SUSPEND_TRIGGERED) {
+        else if (mact == MenuAction::SAVE_GAME_TRIGGERED) {
+            has_save_ = true;
+            audio_.play_sfx(SoundEffect::FANFARE);
+        } else if (mact == MenuAction::QUICKSAVE_SUSPEND_TRIGGERED) {
             SaveSystem::save_suspend("quicksave.sav", game_save_);
             audio_.play_sfx(SoundEffect::FANFARE);
-            menu_engine_.close_menu();
-            intro_engine_.reset_to_title();
-            audio_.play_music(MusicTrack::PRELUDE);
-            dialogue_msg_.clear();
-            dialogue_msg_timer_ = 0;
+            reset_to_title_screen(true);
         } else if (mact == MenuAction::QUICKSAVE_PERSISTENT_TRIGGERED) {
             SaveSystem::save_suspend("quicksave.sav", game_save_);
             audio_.play_sfx(SoundEffect::FANFARE);
@@ -508,8 +536,8 @@ void GameApp::handle_field_input() {
         }
     }
 
-    // Trigger Area Battle (B)
-    if (input_.was_just_pressed(SDL_SCANCODE_B) && !in_battle_) {
+    // Trigger Area Battle (F9 — moved off B to avoid Dash/World Map conflict)
+    if (input_.was_just_pressed(SDL_SCANCODE_F9) && !in_battle_) {
         in_battle_ = true;
         uint8_t cur_tile = map_engine_.get_tile_at(game_save_.player_x, game_save_.player_y);
         uint8_t formation_id = loader_.get_random_encounter_formation(
@@ -524,8 +552,8 @@ void GameApp::handle_field_input() {
         audio_.play_music(MusicTrack::BATTLE);
     }
 
-    // Field Menu Toggle (M / TAB / Start / Controller Y)
-    if (input_.was_just_pressed(SDL_SCANCODE_M) || input_.was_just_pressed(SDL_SCANCODE_TAB) ||
+    // Field Menu Toggle (M / Start / Controller Y — TAB reserved for Turbo)
+    if (input_.was_just_pressed(SDL_SCANCODE_M) ||
         input_.was_button_just_pressed(SDL_CONTROLLER_BUTTON_Y) || input_.was_just_pressed(InputKey::START)) {
         menu_engine_.open_main_menu();
         audio_.play_sfx(SoundEffect::SELECT);
@@ -560,10 +588,7 @@ void GameApp::handle_field_input() {
         } else { // SUSPEND
             SaveSystem::save_suspend("quicksave.sav", game_save_);
             audio_.play_sfx(SoundEffect::FANFARE);
-            intro_engine_.reset_to_title();
-            audio_.play_music(MusicTrack::PRELUDE);
-            dialogue_msg_.clear();
-            dialogue_msg_timer_ = 0;
+            reset_to_title_screen(true);
         }
     }
 }
@@ -610,7 +635,10 @@ void GameApp::update(float dt) {
             }
         }
 
-        if (battle_engine_.get_state() == BattleState::COMPLETE || battle_engine_.get_state() == BattleState::GAME_OVER) {
+        if (battle_engine_.get_state() == BattleState::GAME_OVER) {
+            audio_.play_music(MusicTrack::GAME_OVER);
+            reset_to_title_screen(false);
+        } else if (battle_engine_.get_state() == BattleState::COMPLETE) {
             in_battle_ = false;
             map_engine_.set_hazard_grace_steps(2);
             if (battle_engine_.is_victory() && game_save_.cur_map == 60) {
@@ -742,10 +770,19 @@ void GameApp::render_field() {
         renderer_.render_minimap_overlay(game_save_, map_engine_, automap_, &qol_settings_);
     }
 
-    // Header HUD in 4:3 mode
+    // Header HUD in 4:3 mode (stride matches renderer width with canvas offsets)
     if (!qol_settings_.widescreen_expanded_16_9) {
-        WindowBox::draw_box(renderer_.get_buffer(), 256, 0, 0, 32, 3);
-        Font::draw_string(renderer_.get_buffer(), 256, 1, 1, map_engine_.get_map_name() + " (" + std::to_string(game_save_.player_x) + "," + std::to_string(game_save_.player_y) + ") GP:" + std::to_string(game_save_.gold));
+        PixelSurface hud_surf(
+            renderer_.get_buffer(),
+            static_cast<size_t>(renderer_.get_width()) * static_cast<size_t>(renderer_.get_height()),
+            256,
+            240,
+            renderer_.get_width(),
+            renderer_.get_canvas_offset_x(),
+            renderer_.get_canvas_offset_y()
+        );
+        WindowBox::draw_box(hud_surf, 0, 0, 32, 3);
+        Font::draw_string(hud_surf, 1, 1, map_engine_.get_map_name() + " (" + std::to_string(game_save_.player_x) + "," + std::to_string(game_save_.player_y) + ") GP:" + std::to_string(game_save_.gold));
     }
 
     // Dialogue Box at bottom

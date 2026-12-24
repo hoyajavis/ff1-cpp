@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstring>
 #include <algorithm>
+#include <limits>
 
 namespace ff1 {
 
@@ -375,9 +376,12 @@ struct GammaTable {
 static const GammaTable g_gamma_lut;
 
 struct GeomBeamLUT {
+    float cached_param = std::numeric_limits<float>::quiet_NaN();
     float w0[256];
     float w1[256];
     void init(float scan_weight) {
+        if (cached_param == scan_weight) return;
+        cached_param = scan_weight;
         for (int i = 0; i < 256; ++i) {
             float f = i / 255.0f;
             float a = std::exp(-scan_weight * f * f * 6.0f);
@@ -390,9 +394,12 @@ struct GeomBeamLUT {
 };
 
 struct LottesScanLUT {
+    float cached_param = std::numeric_limits<float>::quiet_NaN();
     float wa[256];
     float wb[256];
     void init(float hard_scan) {
+        if (cached_param == hard_scan) return;
+        cached_param = hard_scan;
         for (int i = 0; i < 256; ++i) {
             float dst_y = i / 255.0f;
             float a = std::exp2(hard_scan * (dst_y - 1.0f) * (dst_y - 1.0f));
@@ -405,10 +412,13 @@ struct LottesScanLUT {
 };
 
 struct LottesPixLUT {
+    float cached_param = std::numeric_limits<float>::quiet_NaN();
     float wl[256];
     float wm[256];
     float wr[256];
     void init(float hard_pix) {
+        if (cached_param == hard_pix) return;
+        cached_param = hard_pix;
         for (int i = 0; i < 256; ++i) {
             float dst_x = i / 255.0f;
             float l = std::exp2(hard_pix * (dst_x - 1.0f) * (dst_x - 1.0f));
@@ -435,7 +445,7 @@ void CRTPipeline::process_frame(
     if (!src || !dst || width <= 0 || height <= 0) return;
 
     if (preset == CRTPreset::CRISP_PIXELS_OFF) {
-        std::memcpy(dst, src, static_cast<size_t>(width * height) * sizeof(uint32_t));
+        std::memcpy(dst, src, static_cast<size_t>(width) * static_cast<size_t>(height) * sizeof(uint32_t));
         return;
     }
 
@@ -453,10 +463,10 @@ void CRTPipeline::process_frame(
         float mask_light = params.maskLight;
         int shadow_mask = params.shadowMask;
 
-        LottesScanLUT scan_lut;
+        thread_local LottesScanLUT scan_lut;
         scan_lut.init(params.hardScan);
 
-        LottesPixLUT pix_lut;
+        thread_local LottesPixLUT pix_lut;
         pix_lut.init(params.hardPix);
 
         if (!enable_warp) {
@@ -476,7 +486,7 @@ void CRTPipeline::process_frame(
                 const uint32_t* src_row1 = &src[y1 * width];
                 uint32_t* dst_row = &dst[row_offset];
 
-                for (int x = 0; x < width; ++x) {
+                for (int x = 0, triad = 0; x < width; ++x, triad = (triad == 2) ? 0 : triad + 1) {
                     int x_left = (x > 0) ? (x - 1) : 0;
                     int x_right = (x + 1 < width) ? (x + 1) : (width - 1);
 
@@ -501,7 +511,6 @@ void CRTPipeline::process_frame(
                     float bf = b_row0 * wa + b_row1 * wb;
 
                     if (shadow_mask == 1) {
-                        int triad = x % 3;
                         if (triad == 0) { rf *= mask_light; gf *= mask_dark; bf *= mask_dark; }
                         else if (triad == 1) { rf *= mask_dark; gf *= mask_light; bf *= mask_dark; }
                         else { rf *= mask_dark; gf *= mask_dark; bf *= mask_light; }
@@ -532,7 +541,7 @@ void CRTPipeline::process_frame(
             int row_offset = y * width;
             int y_mod = y & 1;
 
-            for (int x = 0; x < width; ++x) {
+            for (int x = 0, triad = 0; x < width; ++x, triad = (triad == 2) ? 0 : triad + 1) {
                 float norm_x = (static_cast<float>(x) + 0.5f) * inv_w;
                 float px = norm_x;
                 float py = norm_y;
@@ -592,7 +601,6 @@ void CRTPipeline::process_frame(
                 // Sub-pixel Shadow Mask / Aperture Grille
                 float mr = mask_dark, mg = mask_dark, mb = mask_dark;
                 if (shadow_mask == 1) {
-                    int triad = x % 3;
                     if (triad == 0) mr = mask_light;
                     else if (triad == 1) mg = mask_light;
                     else mb = mask_light;
@@ -650,7 +658,7 @@ void CRTPipeline::process_frame(
                 float vy = (static_cast<float>(y) * inv_h - 0.5f) * 2.0f;
                 float vy_sq_term = (vy * vy) * vignette * 0.5f;
 
-                for (int x = 0; x < width; ++x) {
+                for (int x = 0, triad = 0; x < width; ++x, triad = (triad == 2) ? 0 : triad + 1) {
                     int x_left = (x > 0) ? (x - 1) : 0;
                     int x_right = (x + 1 < width) ? (x + 1) : (width - 1);
 
@@ -669,7 +677,6 @@ void CRTPipeline::process_frame(
                     float luma = (r * 0.299f + g * 0.587f + b * 0.114f) / 255.0f;
 
                     if (mask_strength > 0.001f) {
-                        int triad = x % 3;
                         if (triad == 0) { g *= mask_mult; b *= mask_mult; }
                         else if (triad == 1) { r *= mask_mult; b *= mask_mult; }
                         else { r *= mask_mult; g *= mask_mult; }
@@ -719,7 +726,7 @@ void CRTPipeline::process_frame(
             float cc_y_base = (norm_y - 0.5f) * 2.0f;
             float dist_y_base = cc_y_base * cc_y_base * curv;
 
-            for (int x = 0; x < width; ++x) {
+            for (int x = 0, triad = 0; x < width; ++x, triad = (triad == 2) ? 0 : triad + 1) {
                 float norm_x = (static_cast<float>(x) + 0.5f) * inv_w;
                 float px = norm_x;
                 float py = norm_y;
@@ -781,7 +788,6 @@ void CRTPipeline::process_frame(
 
                 // Phosphor Aperture Grille RGB Sub-pixel Mask
                 if (mask_strength > 0.001f) {
-                    int triad = x % 3;
                     if (triad == 0) { g *= (1.0f - mask_strength); b *= (1.0f - mask_strength); }
                     else if (triad == 1) { r *= (1.0f - mask_strength); b *= (1.0f - mask_strength); }
                     else { r *= (1.0f - mask_strength); g *= (1.0f - mask_strength); }
@@ -831,7 +837,7 @@ void CRTPipeline::process_frame(
         float mask_weight = params.crt_mask_weight;
         float dotmask = params.dotmask;
 
-        GeomBeamLUT geom_lut;
+        thread_local GeomBeamLUT geom_lut;
         if (scan_weight > 0.001f) {
             geom_lut.init(scan_weight);
         }
@@ -850,7 +856,7 @@ void CRTPipeline::process_frame(
                 uint32_t* dst_row = &dst[row_offset];
                 int mask_y_mod = y & 1;
 
-                for (int x = 0; x < width; ++x) {
+                for (int x = 0, triad = 0; x < width; ++x, triad = (triad == 2) ? 0 : triad + 1) {
                     uint32_t c0 = src_row0[x];
                     uint32_t c1 = src_row1[x];
 
@@ -868,7 +874,6 @@ void CRTPipeline::process_frame(
 
                     if (dotmask > 0.5f && mask_weight > 0.001f) {
                         if (dotmask < 1.5f) {
-                            int triad = x % 3;
                             if (triad == 0) { gf *= mask_mult; bf *= mask_mult; }
                             else if (triad == 1) { rf *= mask_mult; bf *= mask_mult; }
                             else { rf *= mask_mult; gf *= mask_mult; }
@@ -902,7 +907,7 @@ void CRTPipeline::process_frame(
             int row_offset = y * width;
             int mask_y_mod = y & 1;
 
-            for (int x = 0; x < width; ++x) {
+            for (int x = 0, triad = 0; x < width; ++x, triad = (triad == 2) ? 0 : triad + 1) {
                 float norm_x = (static_cast<float>(x) + 0.5f) * inv_w;
                 float crt_u = norm_x;
                 float crt_v = norm_y;
@@ -974,7 +979,6 @@ void CRTPipeline::process_frame(
 
                     if (dotmask < 1.5f) {
                         // Aperture Grille (Trinitron RGB triads)
-                        int triad = x % 3;
                         if (triad == 0) {
                             mask_g = 1.0f - mask_weight;
                             mask_b = 1.0f - mask_weight;
@@ -987,7 +991,7 @@ void CRTPipeline::process_frame(
                         }
                     } else {
                         // Slot Mask
-                        int triad_x = x % 2;
+                        int triad_x = x & 1;
                         if (triad_x == 0) {
                             if (mask_y_mod == 0) {
                                 mask_g = 1.0f - mask_weight;

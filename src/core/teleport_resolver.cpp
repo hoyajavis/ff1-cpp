@@ -7,7 +7,7 @@ bool TeleportResolver::resolve_overworld_entrance(uint8_t tile_idx, const DataLo
     if (bank_00.size() >= 0x2E00 && (static_cast<size_t>(tile_idx) * 2 + 1) < bank_00.size()) {
         uint8_t prop1 = bank_00[static_cast<size_t>(tile_idx) * 2 + 1];
         if (prop1 & 0x80) {
-            uint8_t tele_id = prop1 & 0x3F;
+            uint8_t tele_id = prop1 & 0x1F;
             out_x          = bank_00[0x2C00 + tele_id];
             out_y          = bank_00[0x2C20 + tele_id];
             out_target_map = bank_00[0x2C40 + tele_id];

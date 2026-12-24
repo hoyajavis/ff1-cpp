@@ -183,7 +183,7 @@ IntroAction IntroEngine::handle_input(InputKey key, bool has_save_file) {
             if (custom_tab_ == ConfigTab::DISPLAY) max_items = 6; // 5 opts + DONE
             else if (custom_tab_ == ConfigTab::AUDIO) max_items = 6; // 5 opts + DONE
             else if (custom_tab_ == ConfigTab::GAMEPLAY) max_items = 7; // 6 opts + DONE
-            else if (custom_tab_ == ConfigTab::QOL_UI) max_items = 10; // 9 opts + DONE
+            else if (custom_tab_ == ConfigTab::QOL_UI) max_items = 11; // 10 opts + DONE
 
             int done_index = max_items - 1;
 
@@ -219,8 +219,8 @@ IntroAction IntroEngine::handle_input(InputKey key, bool has_save_file) {
                         switch (custom_cursor_) {
                             case 0: {
                                 int cp = static_cast<int>(qol_settings_->crt_preset);
-                                if (key == InputKey::LEFT) cp = (cp + 3) % 4;
-                                else cp = (cp + 1) % 4;
+                                if (key == InputKey::LEFT) cp = (cp + 6) % 7;
+                                else cp = (cp + 1) % 7;
                                 qol_settings_->crt_preset = static_cast<CRTPreset>(cp);
                                 qol_settings_->crt_params = CRTPipeline::get_preset_params(qol_settings_->crt_preset);
                                 break;
@@ -283,6 +283,13 @@ IntroAction IntroEngine::handle_input(InputKey key, bool has_save_file) {
                             case 6: qol_settings_->spike_tile_subtle_cues ^= true; break;
                             case 7: qol_settings_->dungeon_exit_prompt ^= true; break;
                             case 8: {
+                                int s = static_cast<int>(qol_settings_->controller_prompt_style);
+                                if (key == InputKey::LEFT) s = (s + 2) % 3;
+                                else s = (s + 1) % 3;
+                                qol_settings_->controller_prompt_style = static_cast<ControllerPromptStyle>(s);
+                                break;
+                            }
+                            case 9: {
                                 int q = static_cast<int>(qol_settings_->quicksave_mode);
                                 if (key == InputKey::LEFT) q = (q + 2) % 3;
                                 else q = (q + 1) % 3;
@@ -293,6 +300,16 @@ IntroAction IntroEngine::handle_input(InputKey key, bool has_save_file) {
                     }
                     action = IntroAction::SOUND_SEL;
                 }
+            } else if (key == InputKey::START) {
+                if (is_startup_wizard_) {
+                    if (qol_settings_) qol_settings_->startup_wizard_completed = true;
+                    state_ = IntroState::TITLE_SCREEN;
+                    is_startup_wizard_ = false;
+                } else {
+                    state_ = IntroState::PARTY_CREATION_CLASS;
+                    active_slot_ = 0;
+                }
+                action = IntroAction::SOUND_SEL;
             } else if (key == InputKey::CANCEL) {
                 state_ = IntroState::PRESET_SELECT;
                 action = IntroAction::SOUND_MOVE;

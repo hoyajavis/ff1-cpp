@@ -405,8 +405,8 @@ int main(int argc, char* argv[]) {
     // Test 32: Shop Subsystem Transactions (BUY, SELL, Pricing, Capacity Limits)
     save_data.gold = 1000;
     save_data.party[0].weapons = {0xFF, 0xFF, 0xFF, 0xFF};
-    // Open Conelia Weapon Shop (shop_id = 0)
-    field_menu.open_shop(0, save_data);
+    // Open Conelia Weapon Shop (shop_id = 1)
+    field_menu.open_shop(1, save_data);
     FF1_ASSERT(field_menu.get_state() == ff1::MenuState::SHOP);
     FF1_ASSERT(field_menu.get_shop_mode() == ff1::ShopMode::BUY_SELL_EXIT);
 
@@ -414,7 +414,7 @@ int main(int argc, char* argv[]) {
     field_menu.handle_shop_input(ff1::InputKey::CONFIRM, save_data, audio);
     FF1_ASSERT(field_menu.get_shop_mode() == ff1::ShopMode::BUY_SELECT_ITEM);
 
-    // Select Item 0 (Wooden Nunchaku, 10 GP) -> BUY_CHOOSE_HERO
+    // Select Item 0 (Wooden Staff, weapon id 2, 5 GP) -> BUY_CHOOSE_HERO
     field_menu.handle_shop_input(ff1::InputKey::CONFIRM, save_data, audio);
     FF1_ASSERT(field_menu.get_shop_mode() == ff1::ShopMode::BUY_CHOOSE_HERO);
 
@@ -424,11 +424,11 @@ int main(int argc, char* argv[]) {
 
     // Confirm YES -> Purchased!
     field_menu.handle_shop_input(ff1::InputKey::CONFIRM, save_data, audio);
-    FF1_ASSERT(save_data.gold == 990);
-    FF1_ASSERT(save_data.party[0].weapons[0] == 0); // Wooden Nunchaku
+    FF1_ASSERT(save_data.gold == 995);
+    FF1_ASSERT(save_data.party[0].weapons[0] == 2); // Wooden Staff
 
-    // Test SELL: Sell weapon slot 0 (10 GP base -> 5 GP refund)
-    field_menu.open_shop(0, save_data);
+    // Test SELL: Sell weapon slot 0 (5 GP base -> 2 GP refund)
+    field_menu.open_shop(1, save_data);
     // Cursor down to SELL (index 1)
     field_menu.handle_shop_input(ff1::InputKey::DOWN, save_data, audio);
     field_menu.handle_shop_input(ff1::InputKey::CONFIRM, save_data, audio);
@@ -441,7 +441,7 @@ int main(int argc, char* argv[]) {
     FF1_ASSERT(field_menu.get_shop_mode() == ff1::ShopMode::SELL_CONFIRM);
     // Confirm YES -> Sold!
     field_menu.handle_shop_input(ff1::InputKey::CONFIRM, save_data, audio);
-    FF1_ASSERT(save_data.gold == 995);
+    FF1_ASSERT(save_data.gold == 997);
     FF1_ASSERT(save_data.party[0].weapons[0] == 0xFF);
     std::cout << "[Test 32] Shop Subsystem Transactions (BUY, SELL, Pricing, Capacity): SUCCESS | Gold="
               << save_data.gold << std::endl;
@@ -729,7 +729,7 @@ int main(int argc, char* argv[]) {
     // Test 41: Elemental Weakness Amplification & Buff Stacking
     ff1::BattleEngine p18_b3(loader, rng, true);
     p18_b3.start_battle(save_data, 0);
-    p18_b3.get_monsters_mut()[0].category = 0x01; // Undead
+    p18_b3.get_monsters_mut()[0].category = static_cast<uint8_t>(ff1::Category::UNDEAD); // Undead (0x08)
     p18_b3.get_monsters_mut()[0].elem_weak = 0x02; // Fire weak
 
     save_data.party[2].spells[0][0] = 1; // Harm (Dia) spell 1

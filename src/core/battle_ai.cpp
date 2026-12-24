@@ -45,9 +45,9 @@ MonsterTurnDecision BattleAI::decide_action(
         }
     }
 
-    // 2. Morale Flee Check (Authentic NES 1987)
+    // 2. Morale Flee Check (Authentic NES 1987; Fiends & Chaos id >= 119 cannot flee)
     uint8_t leader_level = save_data.party.empty() ? 1 : save_data.party[0].level;
-    if (!no_run && combat_formulas::check_morale_flee(monster.morale, leader_level, monster.hp, monster.max_hp, rng)) {
+    if (!no_run && monster.enemy_id < 119 && combat_formulas::check_morale_flee(monster.morale, leader_level, monster.hp, monster.max_hp, rng)) {
         monster.alive = false;
         monster.fled = true;
         monster.hp = 0;
@@ -76,20 +76,22 @@ MonsterTurnDecision BattleAI::decide_action(
     if (monster.ai_id != 0xFF) {
         const auto& ai = loader.get_ai_script(monster.ai_id);
 
-        // AI Magic Spell Roll (0..128)
-        uint8_t roll_mag = rng.next_byte() % 128;
-        if (roll_mag < ai.spell_chance && ai.spell_list[0] != 0xFF) {
-            // Cycle sequentially through spell list
-            for (int s = 0; s < 8; ++s) {
-                uint8_t slot = (monster.ai_mag_pos + s) % 8;
-                uint8_t sp_id = ai.spell_list[slot];
-                if (sp_id != 0xFF) {
-                    monster.ai_mag_pos = (slot + 1) % 8;
-                    const auto& sp_data = loader.get_spell(sp_id);
-                    decision.action_type = MonsterActionType::MAGIC;
-                    decision.spell_or_skill_id = sp_id;
-                    decision.is_all_party = (sp_data.target == 0x01 || sp_data.target == 0x08);
-                    return decision;
+        // AI Magic Spell Roll (0..128) — suppressed if monster is silenced
+        if (!(monster.status_ailments & Status::SILENCE)) {
+            uint8_t roll_mag = rng.next_byte() % 128;
+            if (roll_mag < ai.spell_chance && ai.spell_list[0] != 0xFF) {
+                // Cycle sequentially through spell list
+                for (int s = 0; s < 8; ++s) {
+                    uint8_t slot = (monster.ai_mag_pos + s) % 8;
+                    uint8_t sp_id = ai.spell_list[slot];
+                    if (sp_id != 0xFF) {
+                        monster.ai_mag_pos = (slot + 1) % 8;
+                        const auto& sp_data = loader.get_spell(sp_id);
+                        decision.action_type = MonsterActionType::MAGIC;
+                        decision.spell_or_skill_id = sp_id;
+                        decision.is_all_party = (sp_data.target == 0x01 || sp_data.target == 0x08);
+                        return decision;
+                    }
                 }
             }
         }

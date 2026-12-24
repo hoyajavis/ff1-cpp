@@ -28,6 +28,7 @@ bool assign(GameSaveData& save, int copy_idx, uint8_t hero_idx, uint8_t tier, ui
     if (hero_idx >= 4 || tier >= 8 || slot >= 3) return false;
     auto& copy = save.spell_inventory[copy_idx];
     if (copy.spell_id == 0xFF) return false;
+    if (tier != copy.spell_id / 8) return false;
     if (!can_class_learn_spell(save.party[hero_idx].char_class, copy.spell_id)) return false;
     if (save.party[hero_idx].spells[tier][slot] != 0xFF) return false;
     if (copy.equipped_hero < 4) {
@@ -63,6 +64,7 @@ bool move(GameSaveData& save, int copy_idx, uint8_t target_hero, uint8_t target_
     if (target_hero >= 4 || target_tier >= 8 || target_slot >= 3) return false;
     auto& copy = save.spell_inventory[copy_idx];
     if (copy.spell_id == 0xFF) return false;
+    if (target_tier != copy.spell_id / 8) return false;
     if (!can_class_learn_spell(save.party[target_hero].char_class, copy.spell_id)) return false;
     if (save.party[target_hero].spells[target_tier][target_slot] != 0xFF) return false;
     if (copy.equipped_hero < 4) {

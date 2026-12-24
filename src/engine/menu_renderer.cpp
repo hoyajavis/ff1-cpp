@@ -153,36 +153,7 @@ void MenuRenderer::draw_item_menu(PixelSurface& surface, const MenuEngine& menu,
     Font::draw_string(surface, 8, 2, "ITEMS", c_itm);
     Font::draw_string(surface, 15, 2, "KEYS", c_key);
 
-    // Build item list — track which consumable index each entry maps to
-    std::vector<std::string> item_names;
-    // 0=HEAL,1=PURE,2=SOFT,3=TENT,4=CABIN,5=HOUSE; item_id matches Consumables struct field order
-    struct ItemEntry { std::string name; int consumable_id; KeyItem key_item; bool is_key; };
-    std::vector<ItemEntry> item_entries;
-
-    if (tab == ItemTab::ALL || tab == ItemTab::CONSUMABLES) {
-        auto push_cons = [&](const std::string& label, uint8_t qty, int cons_id) {
-            if (qty > 0 || tab == ItemTab::CONSUMABLES) {
-                item_entries.push_back({label + " *" + std::to_string(qty), cons_id, KeyItem::COUNT, false});
-            }
-        };
-        push_cons("HEAL",  save_data.consumables.heal_potions, 0);
-        push_cons("PURE",  save_data.consumables.pure_potions, 1);
-        push_cons("SOFT",  save_data.consumables.soft_potions, 2);
-        push_cons("TENT",  save_data.consumables.tents,        3);
-        push_cons("CABIN", save_data.consumables.cabins,       4);
-        push_cons("HOUSE", save_data.consumables.houses,       5);
-        if (save_data.consumables.mana_crystals > 0 || tab == ItemTab::CONSUMABLES) {
-            item_entries.push_back({"MANA  *" + std::to_string(save_data.consumables.mana_crystals), 6, KeyItem::COUNT, false});
-        }
-    }
-    if (tab == ItemTab::ALL || tab == ItemTab::KEY_ITEMS) {
-        for (size_t k = 0; k < static_cast<size_t>(KeyItem::COUNT); ++k) {
-            if (save_data.key_items_and_flags[k] > 0) {
-                KeyItemInfo info = get_key_item_info(static_cast<KeyItem>(k));
-                item_entries.push_back({info.name, -1, static_cast<KeyItem>(k), true});
-            }
-        }
-    }
+    auto item_entries = MenuEngine::build_item_menu_entries(save_data, tab);
 
     int offset = menu.get_item_scroll_offset();
     int cur    = menu.get_item_cursor();

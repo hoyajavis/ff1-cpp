@@ -200,10 +200,11 @@ int main() {
         FF1_ASSERT(save.party[0].stats.hp > prev_hp && "Heal Staff did not restore HP");
         FF1_ASSERT(save.party[0].weapons[0] == 32 && "Heal Staff must not be consumed");
 
-        // 4B: Defense Sword Invocation (RUSE -> Caster Evade +80)
+        // 4B: Defense Sword Invocation (RUSE -> Caster Evade +80 in battle buffer)
         uint8_t prev_evade = save.party[0].stats.evade;
         battle.execute_item_use(0, 100 + 34 /* Defense Sword */, 0, save, &audio);
-        FF1_ASSERT(save.party[0].stats.evade == prev_evade + 80 && "Defense Sword did not increase Evade by +80");
+        FF1_ASSERT(battle.get_hero_buffs(0).evade == 80 && "Defense Sword did not increase in-battle Evade by +80");
+        FF1_ASSERT(save.party[0].stats.evade == prev_evade && "Defense Sword must not permanently mutate save evade");
         FF1_ASSERT(save.party[0].weapons[1] == 34 && "Defense Sword must not be consumed");
 
         // 4C: Mage Staff Invocation (FIR2 -> All enemies damage)
@@ -213,16 +214,18 @@ int main() {
         // 4D: Thor Hammer Invocation (LIT2 -> All enemies damage)
         battle.execute_item_use(3, 100 + 37 /* Thor Hammer */, 0, save, &audio);
 
-        // 4E: White Robe Invocation (INV2 -> Party Evade +40)
+        // 4E: White Robe Invocation (INV2 -> Party Evade +40 in battle buffer)
         uint8_t prev_evade1 = save.party[1].stats.evade;
         battle.execute_item_use(1, 200 + 34 /* White Shirt */, 0, save, &audio);
-        FF1_ASSERT(save.party[1].stats.evade == prev_evade1 + 40 && "White Shirt did not increase party Evade by +40");
+        FF1_ASSERT(battle.get_hero_buffs(1).evade == 40 && "White Shirt did not increase party in-battle Evade by +40");
+        FF1_ASSERT(save.party[1].stats.evade == prev_evade1 && "White Shirt must not permanently mutate save evade");
 
         // 4F: Silence Check (Silenced hero cannot invoke magic item)
         save.party[0].status_ailments |= Status::SILENCE;
         uint8_t silenced_evade = save.party[0].stats.evade;
+        int silenced_buff_evade = battle.get_hero_buffs(0).evade;
         battle.execute_item_use(0, 100 + 34 /* Defense Sword */, 0, save, &audio);
-        FF1_ASSERT(save.party[0].stats.evade == silenced_evade && "Silenced hero must not be able to invoke magic item");
+        FF1_ASSERT(battle.get_hero_buffs(0).evade == silenced_buff_evade && save.party[0].stats.evade == silenced_evade && "Silenced hero must not be able to invoke magic item");
 
         std::cout << "  -> SUCCESS: All equipment magic invocations verified with authentic effects, 0 MP cost, infinite reuse, and silence check." << std::endl;
     }

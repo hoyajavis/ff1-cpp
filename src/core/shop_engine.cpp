@@ -52,7 +52,12 @@ void ShopEngine::open_shop(uint8_t shop_id, const DataLoader& loader, GameSaveDa
     clinic_revive_all_ = false;
 
     const auto& all_shops = loader.get_shops();
-    if (shop_id < all_shops.size() && all_shops[shop_id].shop_id != 0) {
+    if (!all_shops.empty()) {
+        if (shop_id == 0 || shop_id >= all_shops.size() || all_shops[shop_id].shop_id == 0) {
+            shop_mode_ = ShopMode::NONE;
+            shop_dialogue_ = "Shop is closed.";
+            return;
+        }
         current_shop_ = all_shops[shop_id];
     } else {
         current_shop_.shop_id = shop_id;
@@ -412,9 +417,9 @@ MenuAction ShopEngine::handle_shop_input(
                 if (shop_sub_cursor_ == 0) { // YES
                     uint32_t unit_price = get_item_price(current_shop_.type, shop_item_idx_, loader);
                     uint8_t qty = (is_consumable && bulk_enabled) ? buy_quantity_ : 1;
-                    uint32_t total_price = unit_price * qty;
+                    uint64_t total_price = static_cast<uint64_t>(unit_price) * qty;
 
-                    if (save_data.gold < total_price) {
+                    if (static_cast<uint64_t>(save_data.gold) < total_price) {
                         shop_dialogue_ = "You cannot afford it!";
                         action = MenuAction::SOUND_CANCEL;
                     } else {
@@ -503,10 +508,15 @@ MenuAction ShopEngine::handle_shop_input(
                             action = MenuAction::SOUND_SEL;
                         } else {
                             // Consumables / Items
-                            buy_item(shop_item_idx_, save_data, unit_price, qty);
-                            shop_dialogue_ = "Thank you! What else?";
-                            shop_mode_ = ShopMode::BUY_SELECT_ITEM;
-                            action = MenuAction::SOUND_SEL;
+                            if (buy_item(shop_item_idx_, save_data, unit_price, qty)) {
+                                shop_dialogue_ = "Thank you! What else?";
+                                shop_mode_ = ShopMode::BUY_SELECT_ITEM;
+                                action = MenuAction::SOUND_SEL;
+                            } else {
+                                shop_dialogue_ = "Cannot carry any more!";
+                                shop_mode_ = ShopMode::BUY_SELECT_ITEM;
+                                action = MenuAction::SOUND_CANCEL;
+                            }
                         }
                     }
                 } else { // NO
@@ -1100,8 +1110,9 @@ MenuAction ShopEngine::handle_shop_input(
 }
 
 bool ShopEngine::buy_item(uint8_t item_id, GameSaveData& save_data, uint32_t price, uint8_t quantity) {
-    uint32_t total = price * quantity;
-    if (save_data.gold < total) return false;
+    if (quantity == 0) return false;
+    uint64_t total = static_cast<uint64_t>(price) * quantity;
+    if (static_cast<uint64_t>(save_data.gold) < total) return false;
 
     if (item_id == 0) {
         if (save_data.consumables.heal_potions + quantity > 99) return false;
@@ -1125,7 +1136,7 @@ bool ShopEngine::buy_item(uint8_t item_id, GameSaveData& save_data, uint32_t pri
         return false;
     }
 
-    save_data.gold -= total;
+    save_data.gold -= static_cast<uint32_t>(total);
     return true;
 }
 

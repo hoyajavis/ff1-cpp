@@ -111,6 +111,14 @@ struct BattleItemEntry {
     uint8_t cast_spell_id = 0xFF;
 };
 
+struct HeroBattleBuffs {
+    int absorb = 0;
+    int evade = 0;
+    int damage = 0;
+    int hit_rate = 0;
+    uint8_t elem_resist = 0;
+};
+
 class BattleEngine {
 public:
     BattleEngine(const DataLoader& loader, RNG& rng, bool enable_bug_fixes = true);
@@ -165,6 +173,15 @@ public:
     const std::vector<ActiveMonster>& get_monsters() const { return monsters_; }
     std::vector<ActiveMonster>& get_monsters_mut() { return monsters_; }
     const BattleFormation& get_formation() const { return formation_; }
+
+    const HeroBattleBuffs& get_hero_buffs(size_t hero_idx) const {
+        static const HeroBattleBuffs kEmpty{};
+        return (hero_idx < 4) ? party_buffs_[hero_idx] : kEmpty;
+    }
+
+    static bool is_hero_conscious(const PartyCharacter& c) {
+        return c.stats.hp > 0 && !(c.status_ailments & (Status::DEATH | Status::STONE));
+    }
 
     // Legacy full-round process for automated tests
     void process_turn(const std::array<BattleAction, 4>& party_actions, GameSaveData& save_data);
@@ -233,6 +250,7 @@ private:
     bool chaos_cur4_used_ = false;
     std::array<bool, 4> party_fast_buff_ = {false, false, false, false};
     std::array<bool, 4> party_defend_buff_ = {false, false, false, false};
+    std::array<HeroBattleBuffs, 4> party_buffs_{};
     BattleAnimationState anim_state_;
 
     // Victory & Rewards

@@ -50,6 +50,13 @@ enum class ItemTab : uint8_t {
     KEY_ITEMS = 2
 };
 
+struct ItemMenuEntry {
+    std::string name;
+    int consumable_id = -1; // 0..5 standard, 6=mana crystal, -1=key item
+    KeyItem key_item = KeyItem::COUNT;
+    bool is_key = false;
+};
+
 class MenuEngine {
 public:
     explicit MenuEngine(const DataLoader& loader);
@@ -108,6 +115,7 @@ public:
 
     ItemTab get_item_tab() const { return item_tab_; }
     void set_item_tab(ItemTab tab) { item_tab_ = tab; }
+    static std::vector<ItemMenuEntry> build_item_menu_entries(const GameSaveData& save_data, ItemTab tab);
 
     const ShopEngine& get_shop_engine() const { return shop_engine_; }
     ShopEngine& get_shop_engine_mut() { return shop_engine_; }
@@ -256,6 +264,7 @@ private:
     ItemTab item_tab_ = ItemTab::ALL;
     uint8_t item_cursor_ = 0;          // 0..N item index
     uint8_t item_scroll_offset_ = 0;   // 0..N scroll offset
+    int selected_consumable_id_ = -1;  // Selected consumable id for ITEM_TARGET_SELECT
     uint8_t magic_cursor_ = 0;         // 0..23 (8 tiers x 3 slots)
     EquipTab equip_tab_ = EquipTab::EQUIP;
     uint8_t equip_slot_cursor_ = 0;    // 0..3 weapon, 4..7 armor

@@ -162,19 +162,25 @@ void test_us2_2_formula_bug_remediation_and_multipliers() {
     );
 
     battle.start_battle(save, 0, 0x01, MapType::OVERWORLD);
+    save.party[1].stats.mp[0] = 3; // Tier 1 MP (LOCK)
+    save.party[1].stats.mp[1] = 3; // Tier 2 MP (TMPR)
+    save.party[1].stats.mp[6] = 3; // Tier 7 MP (SABR)
     // Cast TMPR (spell_id = 14)
     uint8_t pre_war_dmg = save.party[0].stats.damage;
     battle.execute_magic(1, true, 14, 0, save);
-    FF1_ASSERT(save.party[0].stats.damage == pre_war_dmg + 14);
-    std::cout << "  -> TMPR Spell Fix: Warrior Damage successfully increased by +14!" << std::endl;
+    FF1_ASSERT(battle.get_hero_buffs(0).damage == 14);
+    FF1_ASSERT(save.party[0].stats.damage == pre_war_dmg);
+    std::cout << "  -> TMPR Spell Fix: Warrior in-battle Damage buff +14 without mutating save!" << std::endl;
 
     // Cast SABR (spell_id = 54)
     uint8_t pre_blm_dmg = save.party[1].stats.damage;
     uint8_t pre_blm_hit = save.party[1].stats.hit_rate;
     battle.execute_magic(1, true, 54, 1, save);
-    FF1_ASSERT(save.party[1].stats.damage == pre_blm_dmg + 16);
-    FF1_ASSERT(save.party[1].stats.hit_rate == pre_blm_hit + 40);
-    std::cout << "  -> SABR Spell Fix: Black Mage Damage (+16) and Hit Rate (+40) boosted!" << std::endl;
+    FF1_ASSERT(battle.get_hero_buffs(1).damage == 16);
+    FF1_ASSERT(battle.get_hero_buffs(1).hit_rate == 40);
+    FF1_ASSERT(save.party[1].stats.damage == pre_blm_dmg);
+    FF1_ASSERT(save.party[1].stats.hit_rate == pre_blm_hit);
+    std::cout << "  -> SABR Spell Fix: Black Mage in-battle Damage (+16) and Hit Rate (+40) boosted!" << std::endl;
 
     // Cast LOCK (spell_id = 6)
     uint8_t pre_m_evade = battle.get_monsters()[0].evade;

@@ -429,7 +429,7 @@ bool QuestEngine::check_chest_interaction(MapChest& chest, GameSaveData& save_da
     }
 
     // Check if chest has custom explicit value set (from tests or hardcoded chests)
-    if (chest.value > 0 && chest.item_or_gp == 1) {
+    if (chest.value < static_cast<uint16_t>(KeyItem::COUNT) && chest.item_or_gp == 1) {
         KeyItem kitem = static_cast<KeyItem>(chest.value);
         save_data.key_items_and_flags[static_cast<size_t>(kitem)] = 1;
         if (kitem == KeyItem::CROWN) {
@@ -469,7 +469,7 @@ bool QuestEngine::check_chest_interaction(MapChest& chest, GameSaveData& save_da
         } else {
             // Key items (raw >= 6)
             size_t key_idx = static_cast<size_t>(raw - 6);
-            if (key_idx < 16) {
+            if (key_idx < static_cast<size_t>(KeyItem::COUNT)) {
                 save_data.key_items_and_flags[key_idx] = 1;
                 KeyItem kitem = static_cast<KeyItem>(key_idx);
                 if (kitem == KeyItem::CROWN) {
@@ -486,7 +486,7 @@ bool QuestEngine::check_chest_interaction(MapChest& chest, GameSaveData& save_da
         bool placed = false;
         for (auto& hero : save_data.party) {
             for (auto& w : hero.weapons) {
-                if (w == 0xFF || w == 0) {
+                if (w == 0xFF) {
                     w = wid;
                     placed = true;
                     break;
@@ -504,7 +504,7 @@ bool QuestEngine::check_chest_interaction(MapChest& chest, GameSaveData& save_da
         bool placed = false;
         for (auto& hero : save_data.party) {
             for (auto& a : hero.armors) {
-                if (a == 0xFF || a == 0) {
+                if (a == 0xFF) {
                     a = aid;
                     placed = true;
                     break;
@@ -536,7 +536,7 @@ bool QuestEngine::check_chest_interaction(MapChest& chest, GameSaveData& save_da
         save_data.party[0].weapons[0] = 38; // Masamune
         save_data.key_items_and_flags[QuestFlag::MASAMUNE_OBTAINED] = 1;
         out_message = "Opened chest! Found the legendary MASAMUNE!";
-    } else if (chest.value > 0 && chest.item_or_gp == 1) {
+    } else if (chest.value < static_cast<uint16_t>(KeyItem::COUNT) && chest.item_or_gp == 1) {
         KeyItem kitem = static_cast<KeyItem>(chest.value);
         save_data.key_items_and_flags[static_cast<size_t>(kitem)] = 1;
         if (kitem == KeyItem::CROWN) {
@@ -569,25 +569,37 @@ bool QuestEngine::check_chest_interaction(MapChest& chest, GameSaveData& save_da
                 save_data.consumables.houses = std::min<uint8_t>(99, save_data.consumables.houses + 1);
                 out_message = "Opened chest! Found HOUSE!";
             } else {
-                KeyItem kitem = static_cast<KeyItem>(tid);
-                save_data.key_items_and_flags[static_cast<size_t>(kitem)] = 1;
-                KeyItemInfo info = get_key_item_info(kitem);
-                out_message = "Opened chest! Found " + info.name + "!";
+                size_t key_idx = static_cast<size_t>(tid - 6);
+                if (key_idx < static_cast<size_t>(KeyItem::COUNT)) {
+                    KeyItem kitem = static_cast<KeyItem>(key_idx);
+                    save_data.key_items_and_flags[key_idx] = 1;
+                    if (kitem == KeyItem::CROWN) {
+                        save_data.key_items_and_flags[QuestFlag::CROWN_RETRIEVED] = 1;
+                    }
+                    KeyItemInfo info = get_key_item_info(kitem);
+                    out_message = "Opened chest! Found " + info.name + "!";
+                } else {
+                    out_message = "Opened chest! Found Item #" + std::to_string(tid);
+                }
             }
         } else if (tid < 0x44) {
             uint8_t wid = tid - 0x1C;
+            bool placed = false;
             for (auto& hero : save_data.party) {
                 for (auto& w : hero.weapons) {
-                    if (w == 0xFF) { w = wid; break; }
+                    if (w == 0xFF) { w = wid; placed = true; break; }
                 }
+                if (placed) break;
             }
             out_message = "Opened chest! Found " + data_utils::get_weapon_name(wid) + "!";
         } else if (tid < 0x6C) {
             uint8_t aid = tid - 0x44;
+            bool placed = false;
             for (auto& hero : save_data.party) {
                 for (auto& a : hero.armors) {
-                    if (a == 0xFF) { a = aid; break; }
+                    if (a == 0xFF) { a = aid; placed = true; break; }
                 }
+                if (placed) break;
             }
             out_message = "Opened chest! Found " + data_utils::get_armor_name(aid) + "!";
         } else {

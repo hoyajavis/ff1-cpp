@@ -172,6 +172,10 @@ bool CampingSystem::is_field_spell(uint8_t spell_id) {
 
 bool CampingSystem::cast_field_spell(PartyCharacter& caster, uint8_t spell_id, uint8_t tier, GameSaveData& save_data, uint8_t target_idx, std::string& out_msg) {
     if (tier >= 8) return false;
+    if (caster.stats.hp == 0 || (caster.status_ailments & (Status::DEATH | Status::STONE))) {
+        out_msg = caster.name + " cannot cast spells!";
+        return false;
+    }
     if (caster.stats.mp[tier] == 0) {
         out_msg = "Not enough MP in Tier " + std::to_string(tier + 1) + "!";
         return false;

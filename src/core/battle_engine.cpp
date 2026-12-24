@@ -221,9 +221,11 @@ void BattleEngine::start_battle(GameSaveData& save_data, uint8_t formation_id, u
 
     // Initialize Command State
     party_fast_buff_.fill(false);
+    party_defend_buff_.fill(false);
+    party_buffs_.fill(HeroBattleBuffs{});
     has_last_round_actions_ = false;
     active_hero_ = 0;
-    while (active_hero_ < 4 && save_data.party[active_hero_].stats.hp == 0) {
+    while (active_hero_ < 4 && !is_hero_conscious(save_data.party[active_hero_])) {
         active_hero_++;
     }
     command_cursor_ = 0;
@@ -235,6 +237,9 @@ void BattleEngine::start_battle(GameSaveData& save_data, uint8_t formation_id, u
     pending_spell_id_ = 0;
     targeting_party_ = false;
     state_ = BattleState::HERO_COMMAND_SELECT;
+    if (active_hero_ >= 4) {
+        check_battle_end(save_data);
+    }
 }
 
 size_t BattleEngine::find_first_living_monster() const {
@@ -324,6 +329,11 @@ void BattleEngine::handle_battle_input(InputKey key, GameSaveData& save_data, Au
         return;
     }
 
+    if (active_hero_ >= 4) {
+        check_battle_end(save_data, &audio);
+        return;
+    }
+
     if (state_ == BattleState::HERO_COMMAND_SELECT) {
         if (key == InputKey::AUTO_REPEAT) {
             bool auto_repeat_enabled = (qol_settings_ != nullptr) ? qol_settings_->auto_battle_repeat_turn : true;
@@ -377,7 +387,7 @@ void BattleEngine::handle_battle_input(InputKey key, GameSaveData& save_data, Au
                 planned_party_actions_[active_hero_] = BattleAction{ActionType::DEFEND, active_hero_, true, active_hero_, 0};
                 // Advance hero
                 active_hero_++;
-                while (active_hero_ < 4 && save_data.party[active_hero_].stats.hp == 0) {
+                while (active_hero_ < 4 && !is_hero_conscious(save_data.party[active_hero_])) {
                     active_hero_++;
                 }
                 if (active_hero_ >= 4) {
@@ -388,7 +398,7 @@ void BattleEngine::handle_battle_input(InputKey key, GameSaveData& save_data, Au
                 planned_party_actions_[active_hero_] = BattleAction{ActionType::RUN, active_hero_, true, 0, 0};
                 // Advance hero
                 active_hero_++;
-                while (active_hero_ < 4 && save_data.party[active_hero_].stats.hp == 0) {
+                while (active_hero_ < 4 && !is_hero_conscious(save_data.party[active_hero_])) {
                     active_hero_++;
                 }
                 if (active_hero_ >= 4) {
@@ -399,10 +409,10 @@ void BattleEngine::handle_battle_input(InputKey key, GameSaveData& save_data, Au
         } else if (key == InputKey::CANCEL) { // Back to previous hero
             if (active_hero_ > 0) {
                 size_t prev = active_hero_ - 1;
-                while (prev > 0 && save_data.party[prev].stats.hp == 0) {
+                while (prev > 0 && !is_hero_conscious(save_data.party[prev])) {
                     prev--;
                 }
-                if (save_data.party[prev].stats.hp > 0) {
+                if (is_hero_conscious(save_data.party[prev])) {
                     active_hero_ = static_cast<uint8_t>(prev);
                     command_cursor_ = 0;
                     audio.play_sfx(SoundEffect::CURSOR_MOVE);
@@ -411,16 +421,17 @@ void BattleEngine::handle_battle_input(InputKey key, GameSaveData& save_data, Au
         }
     } else if (state_ == BattleState::TARGET_SELECT) {
         if (targeting_party_) {
+            bool allow_dead = (pending_action_type_ == ActionType::MAGIC && (pending_spell_id_ == 33 || pending_spell_id_ == 56));
             if (key == InputKey::UP || key == InputKey::LEFT) {
                 for (size_t step = 0; step < 4; ++step) {
                     target_cursor_ = (target_cursor_ + 3) % 4;
-                    if (save_data.party[target_cursor_].stats.hp > 0) break;
+                    if (allow_dead || save_data.party[target_cursor_].stats.hp > 0) break;
                 }
                 audio.play_sfx(SoundEffect::CURSOR_MOVE);
             } else if (key == InputKey::DOWN || key == InputKey::RIGHT) {
                 for (size_t step = 0; step < 4; ++step) {
                     target_cursor_ = (target_cursor_ + 1) % 4;
-                    if (save_data.party[target_cursor_].stats.hp > 0) break;
+                    if (allow_dead || save_data.party[target_cursor_].stats.hp > 0) break;
                 }
                 audio.play_sfx(SoundEffect::CURSOR_MOVE);
             }
@@ -447,7 +458,7 @@ void BattleEngine::handle_battle_input(InputKey key, GameSaveData& save_data, Au
             audio.play_sfx(SoundEffect::CURSOR_MOVE);
             planned_party_actions_[active_hero_] = BattleAction{pending_action_type_, active_hero_, true, target_cursor_, pending_spell_id_};
             active_hero_++;
-            while (active_hero_ < 4 && save_data.party[active_hero_].stats.hp == 0) {
+            while (active_hero_ < 4 && !is_hero_conscious(save_data.party[active_hero_])) {
                 active_hero_++;
             }
             if (active_hero_ >= 4) {
@@ -482,7 +493,7 @@ void BattleEngine::handle_battle_input(InputKey key, GameSaveData& save_data, Au
                 if (sp.target == 0x08 || sp.target == 0x01) { // Target All (0x08 = All Allies, 0x01 = All Enemies)
                     planned_party_actions_[active_hero_] = BattleAction{ActionType::MAGIC, active_hero_, true, 0, spell_id};
                     active_hero_++;
-                    while (active_hero_ < 4 && save_data.party[active_hero_].stats.hp == 0) active_hero_++;
+                    while (active_hero_ < 4 && !is_hero_conscious(save_data.party[active_hero_])) active_hero_++;
                     if (active_hero_ >= 4) {
                         build_initiative_queue(save_data);
                         state_ = BattleState::ROUND_EXECUTION;
@@ -493,7 +504,7 @@ void BattleEngine::handle_battle_input(InputKey key, GameSaveData& save_data, Au
                 } else if (sp.target == 0x04) { // Self / Caster (RUSE, SABR, etc.)
                     planned_party_actions_[active_hero_] = BattleAction{ActionType::MAGIC, active_hero_, true, active_hero_, spell_id};
                     active_hero_++;
-                    while (active_hero_ < 4 && save_data.party[active_hero_].stats.hp == 0) active_hero_++;
+                    while (active_hero_ < 4 && !is_hero_conscious(save_data.party[active_hero_])) active_hero_++;
                     if (active_hero_ >= 4) {
                         build_initiative_queue(save_data);
                         state_ = BattleState::ROUND_EXECUTION;
@@ -506,6 +517,14 @@ void BattleEngine::handle_battle_input(InputKey key, GameSaveData& save_data, Au
                     pending_spell_id_ = spell_id;
                     targeting_party_ = true;
                     target_cursor_ = active_hero_;
+                    if (spell_id == 33 || spell_id == 56) {
+                        for (uint8_t i = 0; i < 4; ++i) {
+                            if (save_data.party[i].stats.hp == 0 || (save_data.party[i].status_ailments & Status::DEATH)) {
+                                target_cursor_ = i;
+                                break;
+                            }
+                        }
+                    }
                     state_ = BattleState::TARGET_SELECT;
                 } else { // Single Monster Target (0x02: FIRE, LIT, ICE, HARM, etc.)
                     pending_action_type_ = ActionType::MAGIC;
@@ -546,7 +565,7 @@ void BattleEngine::handle_battle_input(InputKey key, GameSaveData& save_data, Au
             uint8_t selected_item_id = avail_items[item_cursor_].item_id;
             planned_party_actions_[active_hero_] = BattleAction{ActionType::ITEM, active_hero_, true, active_hero_, selected_item_id};
             active_hero_++;
-            while (active_hero_ < 4 && save_data.party[active_hero_].stats.hp == 0) active_hero_++;
+            while (active_hero_ < 4 && !is_hero_conscious(save_data.party[active_hero_])) active_hero_++;
             if (active_hero_ >= 4) {
                 build_initiative_queue(save_data);
                 state_ = BattleState::ROUND_EXECUTION;
@@ -646,8 +665,12 @@ bool BattleEngine::step_combat_turn(GameSaveData& save_data, AudioEngine& audio)
         surprise_ = SurpriseType::NORMAL;
 
         active_hero_ = 0;
-        while (active_hero_ < 4 && save_data.party[active_hero_].stats.hp == 0) {
+        while (active_hero_ < 4 && !is_hero_conscious(save_data.party[active_hero_])) {
             active_hero_++;
+        }
+        if (active_hero_ >= 4) {
+            check_battle_end(save_data, &audio);
+            return false;
         }
         command_cursor_ = 0;
         target_cursor_ = 0;
@@ -712,8 +735,37 @@ void BattleEngine::execute_defend(size_t actor_idx, GameSaveData& save_data, Aud
 
 void BattleEngine::execute_attack(size_t attacker_idx, bool attacker_is_party, size_t target_idx, GameSaveData& save_data, AudioEngine* audio) {
     if (attacker_is_party) {
+        if (attacker_idx >= 4) return;
         auto& hero = save_data.party[attacker_idx];
         if (hero.stats.hp == 0 || (hero.status_ailments & (Status::DEATH | Status::STONE | Status::PARALYSIS | Status::SLEEP))) {
+            return;
+        }
+
+        // Confused hero attacks a random living ally
+        if (hero.status_ailments & Status::CONFUSE) {
+            size_t ally_idx = combat_formulas::select_weighted_hero_target(save_data, rng_);
+            auto& ally = save_data.party[ally_idx];
+            const auto& abuff = party_buffs_[attacker_idx];
+            const auto& dbuff = party_buffs_[ally_idx];
+            PartyCharacter effective_hero = hero;
+            effective_hero.stats.damage = static_cast<uint8_t>(std::clamp(static_cast<int>(hero.stats.damage) + abuff.damage, 0, 255));
+            effective_hero.stats.hit_rate = static_cast<uint8_t>(std::clamp(static_cast<int>(hero.stats.hit_rate) + abuff.hit_rate, 0, 255));
+            uint8_t target_evade = static_cast<uint8_t>(std::clamp(static_cast<int>(ally.stats.evade) + dbuff.evade, 0, 255));
+            uint8_t target_absorb = static_cast<uint8_t>(std::clamp(static_cast<int>(ally.stats.absorb) + dbuff.absorb, 0, 255));
+            PhysicalAttackResult res = combat_formulas::calculate_hero_attack(
+                effective_hero, target_evade, target_absorb, party_fast_buff_[attacker_idx], rng_, is_bug_fix_enabled()
+            );
+            if (res.hits_landed > 0) {
+                if (res.total_damage >= ally.stats.hp) {
+                    ally.stats.hp = 0;
+                    ally.status_ailments |= Status::DEATH;
+                } else {
+                    ally.stats.hp -= static_cast<uint16_t>(res.total_damage);
+                }
+                log_msg(hero.name + " is confused and hits " + ally.name + " for " + std::to_string(res.total_damage) + " dmg!");
+            } else {
+                log_msg(hero.name + " is confused and swings wildly!");
+            }
             return;
         }
 
@@ -766,10 +818,15 @@ void BattleEngine::execute_attack(size_t attacker_idx, bool attacker_is_party, s
             }
         }
 
+        const auto& hbuff = party_buffs_[attacker_idx];
+        PartyCharacter effective_hero = hero;
+        effective_hero.stats.damage = static_cast<uint8_t>(std::clamp(static_cast<int>(hero.stats.damage) + hbuff.damage, 0, 255));
+        effective_hero.stats.hit_rate = static_cast<uint8_t>(std::clamp(static_cast<int>(hero.stats.hit_rate) + hbuff.hit_rate, 0, 255));
+
         PhysicalAttackResult res = combat_formulas::calculate_hero_attack(
-            hero,
+            effective_hero,
             target.evade,
-            static_cast<uint8_t>(target.absorb + target.absorb_buff),
+            static_cast<uint8_t>(std::clamp(static_cast<int>(target.absorb) + static_cast<int>(target.absorb_buff), 0, 255)),
             fast,
             rng_,
             is_bug_fix_enabled(),
@@ -830,6 +887,37 @@ void BattleEngine::execute_attack(size_t attacker_idx, bool attacker_is_party, s
             return;
         }
 
+        // Confused monster attacks a random living monster
+        if (monster.status_ailments & Status::CONFUSE) {
+            std::vector<size_t> living;
+            for (size_t i = 0; i < monsters_.size(); ++i) {
+                if (monsters_[i].alive) living.push_back(i);
+            }
+            if (!living.empty()) {
+                size_t m_target_idx = living[rng_.next_byte() % living.size()];
+                auto& m_target = monsters_[m_target_idx];
+                int hits = monster.fast_buff ? static_cast<int>(monster.num_hits) * 2 : static_cast<int>(monster.num_hits);
+                PhysicalAttackResult res = combat_formulas::calculate_monster_attack(
+                    hits, monster.hit_rate, monster.damage, monster.crit_rate, monster.attack_ailment,
+                    m_target.evade,
+                    static_cast<uint8_t>(std::clamp(static_cast<int>(m_target.absorb) + static_cast<int>(m_target.absorb_buff), 0, 255)),
+                    rng_, (monster.status_ailments & Status::BLIND) != 0
+                );
+                if (res.hits_landed > 0) {
+                    if (res.total_damage >= m_target.hp) {
+                        m_target.hp = 0;
+                        m_target.alive = false;
+                    } else {
+                        m_target.hp -= static_cast<uint16_t>(res.total_damage);
+                    }
+                    log_msg(monster.name + " is confused and hits " + m_target.name + " for " + std::to_string(res.total_damage) + " dmg!");
+                } else {
+                    log_msg(monster.name + " is confused and misses!");
+                }
+            }
+            return;
+        }
+
         // Chaos CUR4 emergency recovery trigger
         if ((monster.name.find("CHAOS") != std::string::npos || monster.name.find("Chaos") != std::string::npos || monster.enemy_id == 0x7F) && monster.hp <= 500 && !chaos_cur4_used_) {
             monster.hp = 2000;
@@ -847,15 +935,21 @@ void BattleEngine::execute_attack(size_t attacker_idx, bool attacker_is_party, s
         auto& target = save_data.party[target_idx];
         if (target.stats.hp == 0) return;
 
+        const auto& tbuff = party_buffs_[target_idx];
+        int monster_hits = monster.fast_buff ? static_cast<int>(monster.num_hits) * 2 : static_cast<int>(monster.num_hits);
+        uint8_t eff_evade = static_cast<uint8_t>(std::clamp(static_cast<int>(target.stats.evade) + tbuff.evade, 0, 255));
+        uint8_t eff_absorb = static_cast<uint8_t>(std::clamp(static_cast<int>(target.stats.absorb) + tbuff.absorb, 0, 255));
+
         PhysicalAttackResult res = combat_formulas::calculate_monster_attack(
-            monster.num_hits,
+            monster_hits,
             monster.hit_rate,
             monster.damage,
             monster.crit_rate,
             monster.attack_ailment,
-            target.stats.evade,
-            target.stats.absorb,
-            rng_
+            eff_evade,
+            eff_absorb,
+            rng_,
+            (monster.status_ailments & Status::BLIND) != 0
         );
 
         if (res.status_inflicted != 0) {
@@ -914,8 +1008,12 @@ void BattleEngine::execute_magic(size_t caster_idx, bool caster_is_party, uint8_
     anim_state_.flash_color = spell.palette;
 
     if (caster_is_party) {
+        if (caster_idx >= 4) return;
         auto& hero = save_data.party[caster_idx];
-        if (hero.stats.hp == 0 || (hero.status_ailments & Status::SILENCE)) {
+        if (hero.stats.hp == 0 || (hero.status_ailments & (Status::DEATH | Status::STONE | Status::PARALYSIS | Status::SLEEP))) {
+            return;
+        }
+        if (hero.status_ailments & Status::SILENCE) {
             log_msg(hero.name + " is muted and cannot cast spells!");
             return;
         }
@@ -923,9 +1021,11 @@ void BattleEngine::execute_magic(size_t caster_idx, bool caster_is_party, uint8_
         // Deduct Tier MP (unless it is an item-free cast)
         if (!free_cast) {
             uint8_t tier = spell_id / 8;
-            if (tier < 8 && hero.stats.mp[tier] > 0) {
-                hero.stats.mp[tier] -= 1;
+            if (tier >= 8 || hero.stats.mp[tier] == 0) {
+                log_msg(hero.name + " lacks MP to cast " + data_utils::get_spell_name(spell_id) + "!");
+                return;
             }
+            hero.stats.mp[tier] -= 1;
         }
 
         // Play Magic Cast SFX
@@ -996,43 +1096,63 @@ void BattleEngine::execute_magic(size_t caster_idx, bool caster_is_party, uint8_
             return;
         }
 
-        // 3. Buffs & Enhancements (FAST, FOG/FOG2, RUSE/INVS/INV2, TMPR, SABR)
-        if (spell.effect == 0x07 || spell_id == 29) { // FAST
+        // 3. Buffs & Enhancements (FAST, Elemental Shields, FOG/FOG2, RUSE/INVS/INV2, TMPR, SABR, LOCK/LOK2)
+        if (spell.effect == 0x0C || spell_id == 29) { // FAST
             target_idx = std::min<size_t>(target_idx, 3);
             party_fast_buff_[target_idx] = true;
             log_msg(hero.name + " casts FAST! " + save_data.party[target_idx].name + "'s strikes doubled!");
             return;
+        } else if (spell.effect == 0x0A || spell_id == 10 || spell_id == 18 || spell_id == 26 || spell_id == 50 || spell_id == 58) { // ALIT, AFIR, AICE, ARUB, WALL
+            uint8_t res_mask = spell.effectivity;
+            if (res_mask == 0) {
+                if (spell_id == 10) res_mask = 0x40;
+                else if (spell_id == 18) res_mask = 0x10;
+                else if (spell_id == 26) res_mask = 0x20;
+                else if (spell_id == 50) res_mask = 0x89;
+                else if (spell_id == 58) res_mask = 0xFF;
+            }
+            if (spell.target == 0x08 || spell_id != 58) {
+                for (size_t i = 0; i < 4; ++i) {
+                    if (is_hero_conscious(save_data.party[i])) party_buffs_[i].elem_resist |= res_mask;
+                }
+                log_msg(hero.name + " casts " + data_utils::get_spell_name(spell_id) + "! Party resistance raised!");
+            } else {
+                target_idx = std::min<size_t>(target_idx, 3);
+                party_buffs_[target_idx].elem_resist |= res_mask;
+                log_msg(hero.name + " casts " + data_utils::get_spell_name(spell_id) + "! " + save_data.party[target_idx].name + " shielded!");
+            }
+            return;
         } else if (spell_id == 2 || spell_id == 42) { // FOG (+8 Absorb) / FOG2 (+12 Absorb)
-            uint8_t bonus = (spell_id == 42) ? 12 : 8;
+            int bonus = (spell_id == 42) ? 12 : 8;
             if (spell_id == 42) {
-                for (auto& member : save_data.party) {
-                    if (member.stats.hp > 0) member.stats.absorb += bonus;
+                for (size_t i = 0; i < 4; ++i) {
+                    if (is_hero_conscious(save_data.party[i])) party_buffs_[i].absorb += bonus;
                 }
                 log_msg(hero.name + " casts FOG2! Party Absorb increased (+12).");
             } else {
-                hero.stats.absorb += bonus;
+                party_buffs_[caster_idx].absorb += bonus;
                 log_msg(hero.name + " casts FOG! Absorb increased (+8).");
             }
             return;
         } else if (spell_id == 3 || spell_id == 11 || spell_id == 43) { // RUSE (+80) / INVS (+40) / INV2 (+40 Party)
             if (spell_id == 43) {
-                for (auto& member : save_data.party) {
-                    if (member.stats.hp > 0) member.stats.evade += 40;
+                for (size_t i = 0; i < 4; ++i) {
+                    if (is_hero_conscious(save_data.party[i])) party_buffs_[i].evade += 40;
                 }
                 log_msg(hero.name + " casts INV2! Party Evade boosted (+40).");
             } else if (spell_id == 11) {
                 target_idx = std::min<size_t>(target_idx, 3);
-                save_data.party[target_idx].stats.evade += 40;
+                party_buffs_[target_idx].evade += 40;
                 log_msg(hero.name + " casts INVS! " + save_data.party[target_idx].name + "'s Evade boosted (+40).");
             } else {
-                hero.stats.evade += 80;
+                party_buffs_[caster_idx].evade += 80;
                 log_msg(hero.name + " casts RUSE! Evade sharply boosted (+80).");
             }
             return;
         } else if (spell_id == 14) { // TMPR
             if (is_bug_fix_enabled()) {
                 target_idx = std::min<size_t>(target_idx, 3);
-                save_data.party[target_idx].stats.damage += 14;
+                party_buffs_[target_idx].damage += 14;
                 log_msg(hero.name + " casts TMPR! " + save_data.party[target_idx].name + "'s attack power boosted (+14)!");
             } else {
                 log_msg(hero.name + " casts TMPR!");
@@ -1040,8 +1160,8 @@ void BattleEngine::execute_magic(size_t caster_idx, bool caster_is_party, uint8_
             return;
         } else if (spell_id == 54) { // SABR
             if (is_bug_fix_enabled()) {
-                hero.stats.damage += 16;
-                hero.stats.hit_rate += 40;
+                party_buffs_[caster_idx].damage += 16;
+                party_buffs_[caster_idx].hit_rate += 40;
                 log_msg(hero.name + " casts SABR! Attack (+16) and Accuracy (+40) boosted!");
             } else {
                 log_msg(hero.name + " casts SABR!");
@@ -1053,7 +1173,7 @@ void BattleEngine::execute_magic(size_t caster_idx, bool caster_is_party, uint8_
                     monsters_[target_idx].evade = (monsters_[target_idx].evade > 20) ? (monsters_[target_idx].evade - 20) : 0;
                     log_msg(hero.name + " casts LOCK! " + monsters_[target_idx].name + "'s evade reduced (-20)!");
                 } else {
-                    hero.stats.hit_rate = (hero.stats.hit_rate > 20) ? (hero.stats.hit_rate - 20) : 0;
+                    party_buffs_[caster_idx].hit_rate -= 20;
                     log_msg(hero.name + " casts LOCK!");
                 }
             } else {
@@ -1067,19 +1187,19 @@ void BattleEngine::execute_magic(size_t caster_idx, bool caster_is_party, uint8_
                 }
                 log_msg(hero.name + " casts LOK2! All enemies' evade reduced (-20)!");
             } else {
-                hero.stats.hit_rate = (hero.stats.hit_rate > 20) ? (hero.stats.hit_rate - 20) : 0;
+                party_buffs_[caster_idx].hit_rate -= 20;
                 log_msg(hero.name + " casts LOK2!");
             }
             return;
         }
 
-        // 4. Status Ailments, Instant Death, Debuffs (SLEP, SLP2, HOLD, STOP, MUTE, DARK, CONF, BRAK, RUB, BANE, QAKE, ZAP, STUN, BLND, XXXX, FEAR, XFER)
-        bool is_status_spell = (spell_id == 5 || spell_id == 9 || spell_id == 13 || spell_id == 21 || spell_id == 25 || spell_id == 28 ||
+        // 4. Status Ailments, Instant Death, Debuffs (SLEP, SLOW, SLP2, HOLD, STOP, MUTE, DARK, CONF, BRAK, RUB, BANE, QAKE, ZAP, STUN, BLND, XXXX, FEAR, XFER)
+        bool is_status_spell = (spell_id == 5 || spell_id == 9 || spell_id == 13 || spell_id == 15 || spell_id == 21 || spell_id == 25 || spell_id == 28 ||
                                 spell_id == 30 || spell_id == 37 || spell_id == 39 || spell_id == 45 || spell_id == 46 || spell_id == 47 ||
                                 spell_id == 53 || spell_id == 55 || spell_id == 59 || spell_id == 61 || spell_id == 62 || spell_id == 63);
 
         if (is_status_spell) {
-            bool all_targets = (spell.target == 0x01 || spell.target == 0x08 || spell_id == 5 || spell_id == 9 || spell_id == 13 || spell_id == 25 ||
+            bool all_targets = (spell.target == 0x01 || spell.target == 0x08 || spell_id == 5 || spell_id == 9 || spell_id == 13 || spell_id == 15 || spell_id == 25 ||
                                 spell_id == 30 || spell_id == 37 || spell_id == 46 || spell_id == 61 || spell_id == 62);
 
             if (all_targets) {
@@ -1088,6 +1208,9 @@ void BattleEngine::execute_magic(size_t caster_idx, bool caster_is_party, uint8_
                     if (!m.alive) continue;
                     if (spell_id == 25) { // FEAR (reduce morale)
                         m.morale = (m.morale > 40) ? (m.morale - 40) : 0;
+                        affected_count++;
+                    } else if (spell_id == 15) { // SLOW (halve hit count)
+                        m.num_hits = std::max<uint8_t>(1, m.num_hits / 2);
                         affected_count++;
                     } else {
                         auto sres = combat_formulas::calculate_status_spell(spell, spell_id, m.mag_def, m.elem_resist, m.hp, rng_, is_bug_fix_enabled());
@@ -1214,6 +1337,10 @@ void BattleEngine::execute_magic(size_t caster_idx, bool caster_is_party, uint8_
     } else { // Monster casting spell
         if (caster_idx >= monsters_.size() || !monsters_[caster_idx].alive) return;
         auto& monster = monsters_[caster_idx];
+        if (monster.status_ailments & Status::SILENCE) {
+            log_msg(monster.name + " is muted and cannot cast spells!");
+            return;
+        }
 
         // 1. Monster Healing & Full Restore (CUR4, CURE, CUR2, CUR3, HEAL, HEL2, HEL3)
         if (spell_id == 48) { // CUR4 (Chaos full heal)
@@ -1235,19 +1362,28 @@ void BattleEngine::execute_magic(size_t caster_idx, bool caster_is_party, uint8_
             return;
         }
 
-        // 2. Monster Buffs (FAST, FOG/FOG2, RUSE/INVS/INV2, SABR, TMPR)
-        if (spell.effect == 0x07 || spell_id == 29) { // FAST
+        // 2. Monster Buffs (FAST, Elemental Shields, FOG/FOG2, RUSE/INVS/INV2, SABR, TMPR)
+        if (spell.effect == 0x0C || spell_id == 29) { // FAST
             monster.fast_buff = true;
             log_msg(monster.name + " casts FAST! Attack count doubled!");
             return;
+        } else if (spell.effect == 0x0A || spell_id == 10 || spell_id == 18 || spell_id == 26 || spell_id == 50 || spell_id == 58) {
+            for (auto& m : monsters_) {
+                if (m.alive) m.elem_resist |= spell.effectivity;
+            }
+            log_msg(monster.name + " casts " + data_utils::get_spell_name(spell_id) + "!");
+            return;
+        } else if (spell_id == 15) { // SLOW against party
+            log_msg(monster.name + " casts SLOW!");
+            return;
         } else if (spell_id == 2 || spell_id == 42 || spell.effect == 0x09) { // FOG (+8) / FOG2 (+12)
             uint8_t bonus = (spell_id == 42) ? 12 : 8;
-            monster.absorb_buff += bonus;
+            monster.absorb_buff = static_cast<uint8_t>(std::min(255, static_cast<int>(monster.absorb_buff) + bonus));
             log_msg(monster.name + " casts " + data_utils::get_spell_name(spell_id) + "! Absorb boosted.");
             return;
         } else if (spell_id == 3 || spell_id == 11 || spell_id == 43 || spell.effect == 0x10) { // RUSE (+80) / INVS (+40) / INV2 (+40)
             uint8_t bonus = (spell_id == 3) ? 80 : 40;
-            monster.evade += bonus;
+            monster.evade = static_cast<uint8_t>(std::min(255, static_cast<int>(monster.evade) + bonus));
             log_msg(monster.name + " casts " + data_utils::get_spell_name(spell_id) + "! Evade boosted.");
             return;
         }
@@ -1267,7 +1403,7 @@ void BattleEngine::execute_magic(size_t caster_idx, bool caster_is_party, uint8_
                     if (hero.stats.hp == 0 || (hero.status_ailments & (Status::DEATH | Status::STONE))) continue;
 
                     uint8_t mag_def = get_hero_magic_defense(hero);
-                    uint8_t elem_res = get_hero_elemental_resistances(hero);
+                    uint8_t elem_res = static_cast<uint8_t>(get_hero_elemental_resistances(hero) | party_buffs_[p].elem_resist);
                     auto sres = combat_formulas::calculate_status_spell(spell, spell_id, mag_def, elem_res, hero.stats.hp, rng_, is_bug_fix_enabled());
                     if (sres.is_hit) {
                         if (sres.status_inflicted == Status::DEATH) {
@@ -1289,7 +1425,7 @@ void BattleEngine::execute_magic(size_t caster_idx, bool caster_is_party, uint8_
                 auto& hero = save_data.party[target_idx];
 
                 uint8_t mag_def = get_hero_magic_defense(hero);
-                uint8_t elem_res = get_hero_elemental_resistances(hero);
+                uint8_t elem_res = static_cast<uint8_t>(get_hero_elemental_resistances(hero) | party_buffs_[target_idx].elem_resist);
                 auto sres = combat_formulas::calculate_status_spell(spell, spell_id, mag_def, elem_res, hero.stats.hp, rng_, is_bug_fix_enabled());
                 if (sres.is_hit) {
                     if (sres.status_inflicted == Status::DEATH) {
@@ -1316,7 +1452,7 @@ void BattleEngine::execute_magic(size_t caster_idx, bool caster_is_party, uint8_
                 if (save_data.party[p].stats.hp > 0 && !(save_data.party[p].status_ailments & (Status::DEATH | Status::STONE))) {
                     auto& t = save_data.party[p];
                     uint8_t mag_def = get_hero_magic_defense(t);
-                    uint8_t elem_res = get_hero_elemental_resistances(t);
+                    uint8_t elem_res = static_cast<uint8_t>(get_hero_elemental_resistances(t) | party_buffs_[p].elem_resist);
                     int dmg = combat_formulas::calculate_monster_spell_damage(spell, mag_def, elem_res, rng_);
                     if (dmg >= t.stats.hp) {
                         t.stats.hp = 0;
@@ -1334,7 +1470,7 @@ void BattleEngine::execute_magic(size_t caster_idx, bool caster_is_party, uint8_
             target_idx = std::min<size_t>(target_idx, 3);
             auto& target = save_data.party[target_idx];
             uint8_t mag_def = get_hero_magic_defense(target);
-            uint8_t elem_res = get_hero_elemental_resistances(target);
+            uint8_t elem_res = static_cast<uint8_t>(get_hero_elemental_resistances(target) | party_buffs_[target_idx].elem_resist);
             int dmg = combat_formulas::calculate_monster_spell_damage(spell, mag_def, elem_res, rng_);
 
             if (dmg >= target.stats.hp) {
@@ -1383,7 +1519,7 @@ void BattleEngine::execute_monster_skill(size_t monster_idx, uint8_t raw_skill_i
                 if (hero.stats.hp == 0 || (hero.status_ailments & (Status::DEATH | Status::STONE))) continue;
 
                 uint8_t mag_def = get_hero_magic_defense(hero);
-                uint8_t elem_res = get_hero_elemental_resistances(hero);
+                uint8_t elem_res = static_cast<uint8_t>(get_hero_elemental_resistances(hero) | party_buffs_[p].elem_resist);
                 auto sres = combat_formulas::calculate_status_spell(skill, raw_skill_id + 66, mag_def, elem_res, hero.stats.hp, rng_, is_bug_fix_enabled());
                 if (sres.is_hit) {
                     if (sres.status_inflicted == Status::DEATH) {
@@ -1405,7 +1541,7 @@ void BattleEngine::execute_monster_skill(size_t monster_idx, uint8_t raw_skill_i
             auto& hero = save_data.party[target_idx];
 
             uint8_t mag_def = get_hero_magic_defense(hero);
-            uint8_t elem_res = get_hero_elemental_resistances(hero);
+            uint8_t elem_res = static_cast<uint8_t>(get_hero_elemental_resistances(hero) | party_buffs_[target_idx].elem_resist);
             auto sres = combat_formulas::calculate_status_spell(skill, raw_skill_id + 66, mag_def, elem_res, hero.stats.hp, rng_, is_bug_fix_enabled());
             if (sres.is_hit) {
                 if (sres.status_inflicted == Status::DEATH) {
@@ -1432,7 +1568,7 @@ void BattleEngine::execute_monster_skill(size_t monster_idx, uint8_t raw_skill_i
             if (save_data.party[p].stats.hp > 0 && !(save_data.party[p].status_ailments & (Status::DEATH | Status::STONE))) {
                 auto& t = save_data.party[p];
                 uint8_t mag_def = get_hero_magic_defense(t);
-                uint8_t elem_res = get_hero_elemental_resistances(t);
+                uint8_t elem_res = static_cast<uint8_t>(get_hero_elemental_resistances(t) | party_buffs_[p].elem_resist);
                 int dmg = combat_formulas::calculate_monster_spell_damage(skill, mag_def, elem_res, rng_);
                 if (dmg >= t.stats.hp) {
                     t.stats.hp = 0;
@@ -1450,7 +1586,7 @@ void BattleEngine::execute_monster_skill(size_t monster_idx, uint8_t raw_skill_i
         target_idx = std::min<size_t>(target_idx, 3);
         auto& target = save_data.party[target_idx];
         uint8_t mag_def = get_hero_magic_defense(target);
-        uint8_t elem_res = get_hero_elemental_resistances(target);
+        uint8_t elem_res = static_cast<uint8_t>(get_hero_elemental_resistances(target) | party_buffs_[target_idx].elem_resist);
         int dmg = combat_formulas::calculate_monster_spell_damage(skill, mag_def, elem_res, rng_);
 
         if (dmg >= target.stats.hp) {
@@ -1490,8 +1626,9 @@ uint8_t BattleEngine::get_hero_magic_defense(const PartyCharacter& hero) const {
 }
 
 void BattleEngine::execute_item_use(size_t actor_idx, uint8_t item_id, size_t target_idx, GameSaveData& save_data, AudioEngine* audio) {
+    if (actor_idx >= 4) return;
     auto& hero = save_data.party[actor_idx];
-    if (hero.stats.hp == 0) return;
+    if (hero.stats.hp == 0 || (hero.status_ailments & (Status::DEATH | Status::STONE | Status::PARALYSIS | Status::SLEEP))) return;
 
     // Silence Check (bank_0C.asm:7199): Silenced heroes cannot invoke magic items
     if ((hero.status_ailments & Status::SILENCE) && item_id >= 100) {
@@ -1531,25 +1668,29 @@ void BattleEngine::execute_item_use(size_t actor_idx, uint8_t item_id, size_t ta
     uint8_t cast_spell_id = 0xFF;
     std::string item_name = "";
 
-    // Check weapons (item_id offset 100 or raw item_id)
+    // Check weapons (item_id offset 100..199 or raw item_id < 100)
     uint8_t raw_weapon_id = (item_id >= 100 && item_id < 200) ? (item_id - 100) : item_id;
-    if (raw_weapon_id == 25) { cast_spell_id = 1;  item_name = "SUN SWORD"; }         // HARM
-    else if (raw_weapon_id == 30) { cast_spell_id = 30; item_name = "WIZARD STAFF"; } // CONF
-    else if (raw_weapon_id == 31) { cast_spell_id = 17; item_name = "LIGHT AXE"; }    // HRM2
-    else if (raw_weapon_id == 32) { cast_spell_id = 19; item_name = "HEAL STAFF"; }   // HEAL
-    else if (raw_weapon_id == 33) { cast_spell_id = 20; item_name = "MAGE STAFF"; }   // FIR2
-    else if (raw_weapon_id == 34) { cast_spell_id = 3;  item_name = "DEFENSE"; }      // RUSE
-    else if (raw_weapon_id == 37) { cast_spell_id = 22; item_name = "THOR HAMMER"; }  // LIT2
-    else if (raw_weapon_id == 38) { cast_spell_id = 37; item_name = "BANE SWORD"; }   // BANE
-
-    // Check armors (item_id offset 200 or raw item_id)
     uint8_t raw_armor_id = (item_id >= 200) ? (item_id - 200) : item_id;
-    if (raw_armor_id == 13) { cast_spell_id = 22; item_name = "ZEUS GAUNTLET"; }      // LIT2
-    else if (raw_armor_id == 14) { cast_spell_id = 54; item_name = "POWER GAUNTLET"; } // SABR
-    else if (raw_armor_id == 16) { cast_spell_id = 19; item_name = "HEAL GAUNTLET"; }  // HEAL
-    else if (raw_armor_id == 32) { cast_spell_id = 19; item_name = "HEAL HELMET"; }    // HEAL
-    else if (raw_armor_id == 34) { cast_spell_id = 43; item_name = "WHITE SHIRT"; }    // INV2
-    else if (raw_armor_id == 35) { cast_spell_id = 31; item_name = "BLACK SHIRT"; }    // ICE2
+    if (item_id < 200) {
+        if (raw_weapon_id == 25) { cast_spell_id = 1;  item_name = "SUN SWORD"; }         // HARM
+        else if (raw_weapon_id == 30) { cast_spell_id = 30; item_name = "WIZARD STAFF"; } // CONF
+        else if (raw_weapon_id == 31) { cast_spell_id = 17; item_name = "LIGHT AXE"; }    // HRM2
+        else if (raw_weapon_id == 32) { cast_spell_id = 19; item_name = "HEAL STAFF"; }   // HEAL
+        else if (raw_weapon_id == 33) { cast_spell_id = 20; item_name = "MAGE STAFF"; }   // FIR2
+        else if (raw_weapon_id == 34) { cast_spell_id = 3;  item_name = "DEFENSE"; }      // RUSE
+        else if (raw_weapon_id == 37) { cast_spell_id = 22; item_name = "THOR HAMMER"; }  // LIT2
+        else if (raw_weapon_id == 38) { cast_spell_id = 37; item_name = "BANE SWORD"; }   // BANE
+    }
+
+    // Check armors (item_id offset >= 200, or raw < 100 only if no weapon matched)
+    if (item_id >= 200 || (item_id < 100 && cast_spell_id == 0xFF)) {
+        if (raw_armor_id == 13) { cast_spell_id = 22; item_name = "ZEUS GAUNTLET"; }      // LIT2
+        else if (raw_armor_id == 14) { cast_spell_id = 54; item_name = "POWER GAUNTLET"; } // SABR
+        else if (raw_armor_id == 16) { cast_spell_id = 19; item_name = "HEAL GAUNTLET"; }  // HEAL
+        else if (raw_armor_id == 32) { cast_spell_id = 19; item_name = "HEAL HELMET"; }    // HEAL
+        else if (raw_armor_id == 34) { cast_spell_id = 43; item_name = "WHITE SHIRT"; }    // INV2
+        else if (raw_armor_id == 35) { cast_spell_id = 31; item_name = "BLACK SHIRT"; }    // ICE2
+    }
 
     if (cast_spell_id != 0xFF) {
         log_msg(hero.name + " invokes the " + item_name + "!");
@@ -1562,6 +1703,7 @@ void BattleEngine::execute_item_use(size_t actor_idx, uint8_t item_id, size_t ta
 }
 
 void BattleEngine::execute_run(size_t actor_idx, GameSaveData& save_data, AudioEngine* audio) {
+    if (actor_idx >= 4) return;
     if (formation_.no_run) {
         log_msg("Can't run from this encounter!");
         if (audio) audio->play_sfx(SoundEffect::ERROR_BUZZ);
@@ -1668,7 +1810,7 @@ void BattleEngine::check_battle_end(GameSaveData& save_data, AudioEngine* audio)
         return;
     }
 
-    bool any_hero_alive = std::any_of(save_data.party.begin(), save_data.party.end(), [](const PartyCharacter& c) { return c.stats.hp > 0; });
+    bool any_hero_alive = std::any_of(save_data.party.begin(), save_data.party.end(), [](const PartyCharacter& c) { return is_hero_conscious(c); });
     if (!any_hero_alive) {
         victory_ = false;
         battle_over_ = true;
