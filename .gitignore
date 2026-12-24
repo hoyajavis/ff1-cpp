@@ -1,7 +1,10 @@
 # Build outputs
 build/
+build*/
 bin/
 *.obj
+*.o
+*.a
 *.exe
 *.pdb
 *.ilk
@@ -17,6 +20,8 @@ Thumbs.db
 
 # Save files & tests
 *.sav
+*.dat
+test_endgame_save.bin
 
 # Distribution bundles
 dist/

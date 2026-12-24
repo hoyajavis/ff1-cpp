@@ -1,5 +1,4 @@
-#undef NDEBUG
-#include <cassert>
+#include "test_harness.hpp"
 #include <cstdio>
 #include <fstream>
 #include "data/game_types.hpp"
@@ -47,23 +46,23 @@ static void test_qol_preset_quicksave_modes() {
     printf("Suite 1: QoL Preset Quicksave Modes...\n");
     QoLSettings qol;
     // Default modern preset
-    assert(qol.active_preset == GameplayPreset::MODERN_ENHANCED);
-    assert(qol.quicksave_mode == QuicksaveMode::SUSPEND);
+    FF1_ASSERT(qol.active_preset == GameplayPreset::MODERN_ENHANCED);
+    FF1_ASSERT(qol.quicksave_mode == QuicksaveMode::SUSPEND);
 
     // PURIST preset must disable quicksaving entirely (authentic 1987 NES)
     qol.apply_preset(GameplayPreset::PURIST_1987);
-    assert(qol.active_preset == GameplayPreset::PURIST_1987);
-    assert(qol.quicksave_mode == QuicksaveMode::OFF);
+    FF1_ASSERT(qol.active_preset == GameplayPreset::PURIST_1987);
+    FF1_ASSERT(qol.quicksave_mode == QuicksaveMode::OFF);
 
     // FAST_FORWARD preset must enable persistent quicksaving
     qol.apply_preset(GameplayPreset::FAST_FORWARD);
-    assert(qol.active_preset == GameplayPreset::FAST_FORWARD);
-    assert(qol.quicksave_mode == QuicksaveMode::PERSISTENT);
+    FF1_ASSERT(qol.active_preset == GameplayPreset::FAST_FORWARD);
+    FF1_ASSERT(qol.quicksave_mode == QuicksaveMode::PERSISTENT);
 
     // Re-apply MODERN preset
     qol.apply_preset(GameplayPreset::MODERN_ENHANCED);
-    assert(qol.active_preset == GameplayPreset::MODERN_ENHANCED);
-    assert(qol.quicksave_mode == QuicksaveMode::SUSPEND);
+    FF1_ASSERT(qol.active_preset == GameplayPreset::MODERN_ENHANCED);
+    FF1_ASSERT(qol.quicksave_mode == QuicksaveMode::SUSPEND);
 
     printf("  PASS\n");
 }
@@ -75,20 +74,20 @@ static void test_config_file_io_roundtrip() {
     QoLSettings out_cfg;
     out_cfg.quicksave_mode = QuicksaveMode::PERSISTENT;
     bool saved = out_cfg.save_to_file(cfg_path);
-    assert(saved);
+    FF1_ASSERT(saved);
 
     QoLSettings in_cfg;
     bool loaded = in_cfg.load_from_file(cfg_path);
-    assert(loaded);
-    assert(in_cfg.quicksave_mode == QuicksaveMode::PERSISTENT);
+    FF1_ASSERT(loaded);
+    FF1_ASSERT(in_cfg.quicksave_mode == QuicksaveMode::PERSISTENT);
 
     // Test OFF mode serialization
     out_cfg.quicksave_mode = QuicksaveMode::OFF;
     saved = out_cfg.save_to_file(cfg_path);
-    assert(saved);
+    FF1_ASSERT(saved);
     loaded = in_cfg.load_from_file(cfg_path);
-    assert(loaded);
-    assert(in_cfg.quicksave_mode == QuicksaveMode::OFF);
+    FF1_ASSERT(loaded);
+    FF1_ASSERT(in_cfg.quicksave_mode == QuicksaveMode::OFF);
 
     std::remove(cfg_path.c_str());
     printf("  PASS\n");
@@ -99,29 +98,29 @@ static void test_suspend_save_and_consume() {
     const std::string suspend_file = "test_quicksave.sav";
     std::remove(suspend_file.c_str()); // ensure clean slate
 
-    assert(!SaveSystem::has_suspend_save(suspend_file));
+    FF1_ASSERT(!SaveSystem::has_suspend_save(suspend_file));
 
     GameSaveData original = make_test_party();
     bool saved = SaveSystem::save_suspend(suspend_file, original);
-    assert(saved);
-    assert(SaveSystem::has_suspend_save(suspend_file));
+    FF1_ASSERT(saved);
+    FF1_ASSERT(SaveSystem::has_suspend_save(suspend_file));
 
     // Load and consume (bookmark should be deleted)
     GameSaveData loaded;
     bool load_ok = SaveSystem::load_and_consume_suspend(suspend_file, loaded);
-    assert(load_ok);
-    assert(loaded.gold == 12345);
-    assert(loaded.cur_map == 3);
-    assert(loaded.player_x == 14);
-    assert(loaded.player_y == 22);
-    assert(loaded.party[0].name == "WAR1");
-    assert(loaded.party[0].stats.hp == 120);
+    FF1_ASSERT(load_ok);
+    FF1_ASSERT(loaded.gold == 12345);
+    FF1_ASSERT(loaded.cur_map == 3);
+    FF1_ASSERT(loaded.player_x == 14);
+    FF1_ASSERT(loaded.player_y == 22);
+    FF1_ASSERT(loaded.party[0].name == "WAR1");
+    FF1_ASSERT(loaded.party[0].stats.hp == 120);
 
     // File MUST be deleted on disk to prevent save-scumming
-    assert(!SaveSystem::has_suspend_save(suspend_file));
+    FF1_ASSERT(!SaveSystem::has_suspend_save(suspend_file));
     GameSaveData second_attempt;
     bool second_ok = SaveSystem::load_and_consume_suspend(suspend_file, second_attempt);
-    assert(!second_ok); // Second attempt must fail
+    FF1_ASSERT(!second_ok); // Second attempt must fail
 
     printf("  PASS\n");
 }
@@ -133,25 +132,25 @@ static void test_persistent_save_retention() {
 
     GameSaveData original = make_test_party();
     bool saved = SaveSystem::save_suspend(persist_file, original);
-    assert(saved);
-    assert(SaveSystem::has_suspend_save(persist_file));
+    FF1_ASSERT(saved);
+    FF1_ASSERT(SaveSystem::has_suspend_save(persist_file));
 
     // Load without deleting (persistent mode)
     GameSaveData loaded1;
     bool ok1 = SaveSystem::load_game(persist_file, loaded1);
-    assert(ok1);
-    assert(loaded1.gold == 12345);
+    FF1_ASSERT(ok1);
+    FF1_ASSERT(loaded1.gold == 12345);
 
     // File MUST still exist for reload
-    assert(SaveSystem::has_suspend_save(persist_file));
+    FF1_ASSERT(SaveSystem::has_suspend_save(persist_file));
     GameSaveData loaded2;
     bool ok2 = SaveSystem::load_game(persist_file, loaded2);
-    assert(ok2);
-    assert(loaded2.gold == 12345);
+    FF1_ASSERT(ok2);
+    FF1_ASSERT(loaded2.gold == 12345);
 
     // Manual cleanup
     SaveSystem::delete_suspend(persist_file);
-    assert(!SaveSystem::has_suspend_save(persist_file));
+    FF1_ASSERT(!SaveSystem::has_suspend_save(persist_file));
 
     printf("  PASS\n");
 }
@@ -177,28 +176,28 @@ static void test_menu_engine_quicksave_actions() {
     for (int i = 0; i < 6; ++i) {
         menu.handle_input(InputKey::DOWN, save_data, map_engine, audio, out_msg);
     }
-    assert(menu.get_main_cursor() == 6);
+    FF1_ASSERT(menu.get_main_cursor() == 6);
     MenuAction act_off = menu.handle_input(InputKey::CONFIRM, save_data, map_engine, audio, out_msg);
-    assert(act_off == MenuAction::SOUND_CANCEL);
-    assert(out_msg == "Saves only at Inn or Tent.");
-    assert(menu.get_state() == MenuState::MAIN_MENU);
+    FF1_ASSERT(act_off == MenuAction::SOUND_CANCEL);
+    FF1_ASSERT(out_msg == "Saves only at Inn or Tent.");
+    FF1_ASSERT(menu.get_state() == MenuState::MAIN_MENU);
 
     // 2. Modern / SUSPEND mode: selecting SAVE opens QUICKSAVE_PROMPT
     qol.quicksave_mode = QuicksaveMode::SUSPEND;
     menu.handle_input(InputKey::CONFIRM, save_data, map_engine, audio, out_msg);
-    assert(menu.get_state() == MenuState::QUICKSAVE_PROMPT);
-    assert(menu.get_quicksave_confirm_cursor() == 0); // YES
+    FF1_ASSERT(menu.get_state() == MenuState::QUICKSAVE_PROMPT);
+    FF1_ASSERT(menu.get_quicksave_confirm_cursor() == 0); // YES
 
     // Toggle to NO then back to YES
     menu.handle_input(InputKey::RIGHT, save_data, map_engine, audio, out_msg);
-    assert(menu.get_quicksave_confirm_cursor() == 1); // NO
+    FF1_ASSERT(menu.get_quicksave_confirm_cursor() == 1); // NO
     menu.handle_input(InputKey::LEFT, save_data, map_engine, audio, out_msg);
-    assert(menu.get_quicksave_confirm_cursor() == 0); // YES
+    FF1_ASSERT(menu.get_quicksave_confirm_cursor() == 0); // YES
 
     // Confirm YES in SUSPEND mode -> QUICKSAVE_SUSPEND_TRIGGERED & menu closed
     MenuAction act_suspend = menu.handle_input(InputKey::CONFIRM, save_data, map_engine, audio, out_msg);
-    assert(act_suspend == MenuAction::QUICKSAVE_SUSPEND_TRIGGERED);
-    assert(menu.get_state() == MenuState::CLOSED);
+    FF1_ASSERT(act_suspend == MenuAction::QUICKSAVE_SUSPEND_TRIGGERED);
+    FF1_ASSERT(menu.get_state() == MenuState::CLOSED);
 
     // 3. Persistent mode: selecting SAVE -> PROMPT -> YES -> QUICKSAVE_PERSISTENT_TRIGGERED
     qol.quicksave_mode = QuicksaveMode::PERSISTENT;
@@ -207,17 +206,17 @@ static void test_menu_engine_quicksave_actions() {
         menu.handle_input(InputKey::DOWN, save_data, map_engine, audio, out_msg);
     }
     menu.handle_input(InputKey::CONFIRM, save_data, map_engine, audio, out_msg);
-    assert(menu.get_state() == MenuState::QUICKSAVE_PROMPT);
+    FF1_ASSERT(menu.get_state() == MenuState::QUICKSAVE_PROMPT);
     MenuAction act_persist = menu.handle_input(InputKey::CONFIRM, save_data, map_engine, audio, out_msg);
-    assert(act_persist == MenuAction::QUICKSAVE_PERSISTENT_TRIGGERED);
-    assert(menu.get_state() == MenuState::MAIN_MENU);
+    FF1_ASSERT(act_persist == MenuAction::QUICKSAVE_PERSISTENT_TRIGGERED);
+    FF1_ASSERT(menu.get_state() == MenuState::MAIN_MENU);
 
     // 4. Cancel from prompt returns to MAIN_MENU
     menu.handle_input(InputKey::CONFIRM, save_data, map_engine, audio, out_msg);
-    assert(menu.get_state() == MenuState::QUICKSAVE_PROMPT);
+    FF1_ASSERT(menu.get_state() == MenuState::QUICKSAVE_PROMPT);
     MenuAction act_cancel = menu.handle_input(InputKey::CANCEL, save_data, map_engine, audio, out_msg);
-    assert(act_cancel == MenuAction::SOUND_CANCEL);
-    assert(menu.get_state() == MenuState::MAIN_MENU);
+    FF1_ASSERT(act_cancel == MenuAction::SOUND_CANCEL);
+    FF1_ASSERT(menu.get_state() == MenuState::MAIN_MENU);
 
     printf("  PASS\n");
 }
@@ -242,7 +241,7 @@ static void test_config_tab_qol_ui_quicksave_cycling() {
         menu.handle_input(InputKey::DOWN, save_data, map_engine, audio, out_msg);
     }
     menu.handle_input(InputKey::CONFIRM, save_data, map_engine, audio, out_msg);
-    assert(menu.get_state() == MenuState::CONFIG_MENU);
+    FF1_ASSERT(menu.get_state() == MenuState::CONFIG_MENU);
 
     // Switch to QOL_UI tab (tab 3)
     menu.set_config_tab(ConfigTab::QOL_UI);
@@ -250,27 +249,27 @@ static void test_config_tab_qol_ui_quicksave_cycling() {
     for (int i = 0; i < 9; ++i) {
         menu.handle_input(InputKey::DOWN, save_data, map_engine, audio, out_msg);
     }
-    assert(menu.get_config_cursor() == 9);
+    FF1_ASSERT(menu.get_config_cursor() == 9);
 
     // Initial value is SUSPEND
-    assert(qol.quicksave_mode == QuicksaveMode::SUSPEND);
+    FF1_ASSERT(qol.quicksave_mode == QuicksaveMode::SUSPEND);
 
     // Cycle right: SUSPEND -> PERSISTENT
     menu.handle_input(InputKey::RIGHT, save_data, map_engine, audio, out_msg);
-    assert(qol.quicksave_mode == QuicksaveMode::PERSISTENT);
-    assert(qol.active_preset == GameplayPreset::CUSTOM);
+    FF1_ASSERT(qol.quicksave_mode == QuicksaveMode::PERSISTENT);
+    FF1_ASSERT(qol.active_preset == GameplayPreset::CUSTOM);
 
     // Cycle right: PERSISTENT -> OFF
     menu.handle_input(InputKey::RIGHT, save_data, map_engine, audio, out_msg);
-    assert(qol.quicksave_mode == QuicksaveMode::OFF);
+    FF1_ASSERT(qol.quicksave_mode == QuicksaveMode::OFF);
 
     // Cycle right: OFF -> SUSPEND
     menu.handle_input(InputKey::RIGHT, save_data, map_engine, audio, out_msg);
-    assert(qol.quicksave_mode == QuicksaveMode::SUSPEND);
+    FF1_ASSERT(qol.quicksave_mode == QuicksaveMode::SUSPEND);
 
     // Cycle left: SUSPEND -> OFF
     menu.handle_input(InputKey::LEFT, save_data, map_engine, audio, out_msg);
-    assert(qol.quicksave_mode == QuicksaveMode::OFF);
+    FF1_ASSERT(qol.quicksave_mode == QuicksaveMode::OFF);
 
     printf("  PASS\n");
 }

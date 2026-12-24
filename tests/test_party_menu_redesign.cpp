@@ -1,5 +1,5 @@
 #include <iostream>
-#include <cassert>
+#include "test_harness.hpp"
 #include <string>
 #include <vector>
 #include "data/game_data_utils.hpp"
@@ -21,22 +21,22 @@ int main() {
     std::cout << "Running Test 1: is_caster_class() check across all 12 classes...\n";
     {
         // Non-casters
-        assert(!data_utils::is_caster_class(ClassType::WARRIOR));
-        assert(!data_utils::is_caster_class(ClassType::THIEF));
-        assert(!data_utils::is_caster_class(ClassType::BLACK_BELT));
-        assert(!data_utils::is_caster_class(ClassType::MASTER));
+        FF1_ASSERT(!data_utils::is_caster_class(ClassType::WARRIOR));
+        FF1_ASSERT(!data_utils::is_caster_class(ClassType::THIEF));
+        FF1_ASSERT(!data_utils::is_caster_class(ClassType::BLACK_BELT));
+        FF1_ASSERT(!data_utils::is_caster_class(ClassType::MASTER));
 
         // Pure casters
-        assert(data_utils::is_caster_class(ClassType::WHITE_MAGE));
-        assert(data_utils::is_caster_class(ClassType::BLACK_MAGE));
-        assert(data_utils::is_caster_class(ClassType::RED_MAGE));
-        assert(data_utils::is_caster_class(ClassType::WHITE_WIZARD));
-        assert(data_utils::is_caster_class(ClassType::BLACK_WIZARD));
-        assert(data_utils::is_caster_class(ClassType::RED_WIZARD));
+        FF1_ASSERT(data_utils::is_caster_class(ClassType::WHITE_MAGE));
+        FF1_ASSERT(data_utils::is_caster_class(ClassType::BLACK_MAGE));
+        FF1_ASSERT(data_utils::is_caster_class(ClassType::RED_MAGE));
+        FF1_ASSERT(data_utils::is_caster_class(ClassType::WHITE_WIZARD));
+        FF1_ASSERT(data_utils::is_caster_class(ClassType::BLACK_WIZARD));
+        FF1_ASSERT(data_utils::is_caster_class(ClassType::RED_WIZARD));
 
         // Hybrid casters post-promotion
-        assert(data_utils::is_caster_class(ClassType::KNIGHT));
-        assert(data_utils::is_caster_class(ClassType::NINJA));
+        FF1_ASSERT(data_utils::is_caster_class(ClassType::KNIGHT));
+        FF1_ASSERT(data_utils::is_caster_class(ClassType::NINJA));
         std::cout << "  -> SUCCESS: Caster class detection is 100% accurate.\n";
     }
 
@@ -45,12 +45,12 @@ int main() {
     {
         for (uint8_t i = 0; i < 7; ++i) {
             std::string desc = data_utils::get_consumable_description(i);
-            assert(!desc.empty());
-            assert(desc != "Unknown item.");
+            FF1_ASSERT(!desc.empty());
+            FF1_ASSERT(desc != "Unknown item.");
             auto lines = data_utils::wrap_text(desc, 28);
-            assert(lines.size() <= 2);
+            FF1_ASSERT(lines.size() <= 2);
         }
-        assert(data_utils::get_consumable_description(99) == "Unknown item.");
+        FF1_ASSERT(data_utils::get_consumable_description(99) == "Unknown item.");
         std::cout << "  -> SUCCESS: All 7 consumable descriptions valid and fit within 2 lines of 28 chars.\n";
     }
 
@@ -59,45 +59,45 @@ int main() {
     {
         for (uint8_t w = 0; w < 40; ++w) {
             std::string type_str = data_utils::get_weapon_type_str(w);
-            assert(!type_str.empty());
-            assert(type_str != "--");
-            assert(type_str != "WEAPON");
+            FF1_ASSERT(!type_str.empty());
+            FF1_ASSERT(type_str != "--");
+            FF1_ASSERT(type_str != "WEAPON");
 
             std::string desc = data_utils::get_weapon_description(w);
-            assert(!desc.empty());
-            assert(desc != "Empty weapon slot.");
-            assert(desc != "Unknown weapon.");
+            FF1_ASSERT(!desc.empty());
+            FF1_ASSERT(desc != "Empty weapon slot.");
+            FF1_ASSERT(desc != "Unknown weapon.");
             auto lines = data_utils::wrap_text(desc, 28);
             if (lines.size() > 2) {
                 std::cerr << "FAILED: Weapon #" << (int)w << " description exceeds 2 lines: " << desc << "\n";
-                assert(lines.size() <= 2);
+                FF1_ASSERT(lines.size() <= 2);
             }
         }
 
         for (uint8_t a = 0; a < 40; ++a) {
             std::string type_str = data_utils::get_armor_type_str(a);
-            assert(!type_str.empty());
-            assert(type_str != "--");
+            FF1_ASSERT(!type_str.empty());
+            FF1_ASSERT(type_str != "--");
 
             std::string desc = data_utils::get_armor_description(a);
-            assert(!desc.empty());
-            assert(desc != "Empty armor slot.");
-            assert(desc != "Unknown armor.");
+            FF1_ASSERT(!desc.empty());
+            FF1_ASSERT(desc != "Empty armor slot.");
+            FF1_ASSERT(desc != "Unknown armor.");
             auto lines = data_utils::wrap_text(desc, 28);
             if (lines.size() > 2) {
                 std::cerr << "FAILED: Armor #" << (int)a << " description exceeds 2 lines: " << desc << "\n";
-                assert(lines.size() <= 2);
+                FF1_ASSERT(lines.size() <= 2);
             }
         }
 
         // Relic on-use spell cast verification
-        assert(data_utils::get_weapon_cast_spell(37) == 22); // THOR HAMMER -> LIT2
-        assert(data_utils::get_weapon_cast_spell(32) == 19); // HEAL STAFF -> HEAL
-        assert(data_utils::get_weapon_cast_spell(33) == 20); // MAGE STAFF -> FIR2
-        assert(data_utils::get_weapon_cast_spell(10) == 0xFF); // IRON SWORD -> None
-        assert(data_utils::get_armor_cast_spell(13) == 22);  // ZEUS GAUNTLET -> LIT2
-        assert(data_utils::get_armor_cast_spell(34) == 43);  // WHITE SHIRT -> INV2
-        assert(data_utils::get_armor_cast_spell(0) == 0xFF);  // CLOTH -> None
+        FF1_ASSERT(data_utils::get_weapon_cast_spell(37) == 22); // THOR HAMMER -> LIT2
+        FF1_ASSERT(data_utils::get_weapon_cast_spell(32) == 19); // HEAL STAFF -> HEAL
+        FF1_ASSERT(data_utils::get_weapon_cast_spell(33) == 20); // MAGE STAFF -> FIR2
+        FF1_ASSERT(data_utils::get_weapon_cast_spell(10) == 0xFF); // IRON SWORD -> None
+        FF1_ASSERT(data_utils::get_armor_cast_spell(13) == 22);  // ZEUS GAUNTLET -> LIT2
+        FF1_ASSERT(data_utils::get_armor_cast_spell(34) == 43);  // WHITE SHIRT -> INV2
+        FF1_ASSERT(data_utils::get_armor_cast_spell(0) == 0xFF);  // CLOTH -> None
 
         std::cout << "  -> SUCCESS: All 40 weapons and 40 armors have valid type badges, descriptions <= 2 lines, and accurate relic spells.\n";
     }
@@ -105,16 +105,16 @@ int main() {
     // Test 4: Spell Element Filter Logic
     std::cout << "Running Test 4: Spell element string verification...\n";
     {
-        assert(data_utils::get_spell_element_str(0) == "None");         // CURE (non-elemental)
-        assert(data_utils::get_spell_element_str(4) == "Fire");         // FIRE
-        assert(data_utils::get_spell_element_str(7) == "Lightning");    // LIT
-        assert(data_utils::get_spell_element_str(12) == "Ice");         // ICE
-        assert(data_utils::get_spell_element_str(46) == "Earth");       // QAKE
-        assert(data_utils::get_spell_element_str(45) == "Death");       // RUB
-        assert(data_utils::get_spell_element_str(37) == "Poison");      // BANE
-        assert(data_utils::get_spell_element_str(61) == "Time");        // STOP
-        assert(data_utils::get_spell_element_str(5) == "Status");       // SLEP
-        assert(data_utils::get_spell_element_str(1) == "Holy / Undead");// HARM
+        FF1_ASSERT(data_utils::get_spell_element_str(0) == "None");         // CURE (non-elemental)
+        FF1_ASSERT(data_utils::get_spell_element_str(4) == "Fire");         // FIRE
+        FF1_ASSERT(data_utils::get_spell_element_str(7) == "Lightning");    // LIT
+        FF1_ASSERT(data_utils::get_spell_element_str(12) == "Ice");         // ICE
+        FF1_ASSERT(data_utils::get_spell_element_str(46) == "Earth");       // QAKE
+        FF1_ASSERT(data_utils::get_spell_element_str(45) == "Death");       // RUB
+        FF1_ASSERT(data_utils::get_spell_element_str(37) == "Poison");      // BANE
+        FF1_ASSERT(data_utils::get_spell_element_str(61) == "Time");        // STOP
+        FF1_ASSERT(data_utils::get_spell_element_str(5) == "Status");       // SLEP
+        FF1_ASSERT(data_utils::get_spell_element_str(1) == "Holy / Undead");// HARM
         std::cout << "  -> SUCCESS: Authentic 8-element string mapping is accurate.\n";
     }
 
@@ -138,11 +138,11 @@ int main() {
 
             // Simulate diff with Iron Sword (id=10)
             EquipStatDiff diff = EquipmentManager::calculate_weapon_diff(hero, 10, loader);
-            assert(diff.can_equip);
-            assert(diff.atk_delta > 0);
+            FF1_ASSERT(diff.can_equip);
+            FF1_ASSERT(diff.atk_delta > 0);
             // Verify hero was not mutated
-            assert(hero.stats.damage == base_dmg);
-            assert(hero.stats.hit_rate == base_hit);
+            FF1_ASSERT(hero.stats.damage == base_dmg);
+            FF1_ASSERT(hero.stats.hit_rate == base_hit);
             (void)diff;
             (void)base_dmg;
             (void)base_hit;

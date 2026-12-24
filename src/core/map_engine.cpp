@@ -181,6 +181,7 @@ void MapEngine::setup_map_npcs(uint8_t map_id) {
     } else if (map_id == 1) { // Pravoka Town
         MapNPC bikke; bikke.id = 4; bikke.quest_id = 4; bikke.x = 16; bikke.y = 10; bikke.dialogue = "Yarr! Hand over your gold!"; add_or_update_npc(bikke);
     } else if (map_id == 10) { // Castle Elfland
+        MapNPC elf_doc; elf_doc.id = 5; elf_doc.quest_id = 5; elf_doc.x = 15; elf_doc.y = 12; elf_doc.dialogue = "The Prince has slept for five years... Only the HERB can wake him!"; add_or_update_npc(elf_doc);
         MapNPC prince; prince.id = 6; prince.quest_id = 6; prince.x = 16; prince.y = 12; prince.dialogue = "The Elf Prince sleeps deeply..."; add_or_update_npc(prince);
     } else if (map_id == 12) { // Temple of Fiends 1F
         MapNPC garland; garland.id = 2; garland.quest_id = 2; garland.x = 16; garland.y = 16; garland.dialogue = "I, Garland, will knock you all down!"; add_or_update_npc(garland);
@@ -191,12 +192,12 @@ void MapEngine::setup_map_npcs(uint8_t map_id) {
     } else if (map_id == 20) { // Matoya's Cave
         MapNPC matoya; matoya.id = 0x0A; matoya.quest_id = 0x0A; matoya.x = 16; matoya.y = 12; matoya.dialogue = "I can't see anything without my CRYSTAL EYE!"; add_or_update_npc(matoya);
     } else if (map_id == 3) { // Melmond Town
-        MapNPC unne; unne.id = 0x15; unne.quest_id = 0x15; unne.x = 16; unne.y = 8; unne.dialogue = "Dr. Unne: I study ancient civilizations. If only I had a decipherable SLAB..."; add_or_update_npc(unne);
+        MapNPC unne; unne.id = 0x0B; unne.quest_id = 0x0B; unne.x = 16; unne.y = 8; unne.dialogue = "Dr. Unne: I study ancient civilizations. If only I had a decipherable SLAB..."; add_or_update_npc(unne);
     } else if (map_id == 5) { // Gaia Town
-        MapNPC fairy; fairy.id = 0x18; fairy.quest_id = 0x18; fairy.x = 20; fairy.y = 10; fairy.dialogue = "The spring is peaceful and serene."; add_or_update_npc(fairy);
+        MapNPC fairy; fairy.id = 0x13; fairy.quest_id = 0x13; fairy.x = 20; fairy.y = 10; fairy.dialogue = "The spring is peaceful and serene."; add_or_update_npc(fairy);
     } else if (map_id == 7) { // Lufenia Town
-        MapNPC elder; elder.id = 0x16; elder.quest_id = 0x16; elder.x = 16; elder.y = 12; elder.dialogue = "Lu-pa-ga-to-mu..."; add_or_update_npc(elder);
-        MapNPC envoy; envoy.id = 0x17; envoy.quest_id = 0x17; envoy.x = 20; envoy.y = 12; envoy.dialogue = "Ku-ri-si-ta-ru..."; add_or_update_npc(envoy);
+        MapNPC elder; elder.id = 0xBB; elder.quest_id = 0xBB; elder.x = 16; elder.y = 12; elder.dialogue = "Lu-pa-ga-to-mu..."; add_or_update_npc(elder);
+        MapNPC envoy; envoy.id = 0x11; envoy.quest_id = 0x11; envoy.x = 20; envoy.y = 12; envoy.dialogue = "Ku-ri-si-ta-ru..."; add_or_update_npc(envoy);
     } else if (map_id == 21) { // Sarda's Cave
         MapNPC sarda; sarda.id = 0x0D; sarda.quest_id = 0x0D; sarda.x = 16; sarda.y = 16; sarda.dialogue = "I am Sarda. Defeat the Fiend of Earth!"; add_or_update_npc(sarda);
     } else if (map_id == 11) { // Western Keep
@@ -244,13 +245,6 @@ void MapEngine::setup_map_npcs(uint8_t map_id) {
                         mc.chest_id = static_cast<uint8_t>((current_map_id_ * 4) + chest_idx);
                         chest_idx++;
                         chests_.push_back(mc);
-                    }
-                } else if (t == 0x35) {
-                    for (auto& c : chests_) {
-                        if (c.x == x && c.y == y) {
-                            c.opened = true;
-                            break;
-                        }
                     }
                 }
             }
@@ -506,7 +500,7 @@ bool MapEngine::move_player(Direction dir, GameSaveData& save_data, std::string&
             // 3. Disembarking from the Ship
             uint8_t dest_tile = get_tile_at(target_x, target_y);
             size_t dest_idx = static_cast<size_t>(dest_tile & 0x7F);
-            if (dest_idx != 3 && dest_idx != 13) { // Attempting to move onto land
+            if (dest_idx != 3) { // Attempting to move onto land or port
                 if (!is_port_tile(target_x, target_y)) {
                     out_message = "The Ship can only dock at a stone port!";
                     return false;

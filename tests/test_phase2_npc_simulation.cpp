@@ -1,5 +1,5 @@
 #include <iostream>
-#include <cassert>
+#include "test_harness.hpp"
 #include "data/data_loader.hpp"
 #include "data/map_loader.hpp"
 #include "engine/rng.hpp"
@@ -15,11 +15,11 @@ int main() {
 
     DataLoader loader;
     bool data_ok = loader.load_all();
-    assert(data_ok && "DataLoader failed to load data/");
+    FF1_ASSERT(data_ok && "DataLoader failed to load data/");
 
     MapLoader map_loader;
     bool map_ok = map_loader.load_all_maps(&loader);
-    assert(map_ok && "MapLoader failed to load maps");
+    FF1_ASSERT(map_ok && "MapLoader failed to load maps");
 
     RNG rng;
 
@@ -34,7 +34,7 @@ int main() {
         // 1A. Crescent Lake (Map 4) - Circle of Sages
         map_engine.load_map(4, MapType::STANDARD_MAP);
         const auto& npcs_crescent = map_engine.get_npcs();
-        assert(!npcs_crescent.empty() && "Expected NPCs in Crescent Lake");
+        FF1_ASSERT(!npcs_crescent.empty() && "Expected NPCs in Crescent Lake");
 
         std::vector<std::pair<int, int>> initial_positions;
         for (const auto& npc : npcs_crescent) {
@@ -50,7 +50,7 @@ int main() {
         const auto& npcs_after = map_engine.get_npcs();
         for (size_t i = 0; i < npcs_after.size(); ++i) {
             if (MapEngine::is_stationary_npc(npcs_after[i])) {
-                assert(npcs_after[i].x == initial_positions[i].first &&
+                FF1_ASSERT(npcs_after[i].x == initial_positions[i].first &&
                        npcs_after[i].y == initial_positions[i].second &&
                        "Stationary NPC must never change coordinates");
             }
@@ -62,9 +62,9 @@ int main() {
         const auto& npcs_castle = map_engine.get_npcs();
         for (const auto& npc : npcs_castle) {
             if (npc.x == 15 && npc.y == 24) { // King of Conelia
-                assert(MapEngine::is_stationary_npc(npc) && "King of Conelia must be stationary");
+                FF1_ASSERT(MapEngine::is_stationary_npc(npc) && "King of Conelia must be stationary");
             } else if (npc.x == 17 && npc.y == 24) { // Princess Sara
-                assert(MapEngine::is_stationary_npc(npc) && "Princess Sara must be stationary");
+                FF1_ASSERT(MapEngine::is_stationary_npc(npc) && "Princess Sara must be stationary");
             }
         }
         std::cout << "  -> SUCCESS: Conelia Castle King and Princess Sara verified as stationary." << std::endl;
@@ -88,7 +88,7 @@ int main() {
                 break;
             }
         }
-        assert(has_wandering && "Conelia Town must have wandering NPCs");
+        FF1_ASSERT(has_wandering && "Conelia Town must have wandering NPCs");
 
         // Run simulation frames and verify at least one wandering NPC steps and updates facing
         bool any_moved = false;
@@ -109,7 +109,7 @@ int main() {
             if (any_moved) break;
         }
 
-        assert(any_moved && "Wandering NPCs must take steps during active simulation");
+        FF1_ASSERT(any_moved && "Wandering NPCs must take steps during active simulation");
         std::cout << "  -> SUCCESS: Wandering NPCs successfully stepped and animated." << std::endl;
     }
 
@@ -132,18 +132,18 @@ int main() {
                 if (!npcs[i].active) continue;
 
                 // 3A. Must never overlap player
-                assert((npcs[i].x != save.player_x || npcs[i].y != save.player_y) &&
+                FF1_ASSERT((npcs[i].x != save.player_x || npcs[i].y != save.player_y) &&
                        "NPC must never walk onto the player coordinate");
 
                 // 3B. Must stay in bounds
-                assert(npcs[i].x >= 0 && npcs[i].x < map_engine.get_width() &&
+                FF1_ASSERT(npcs[i].x >= 0 && npcs[i].x < map_engine.get_width() &&
                        npcs[i].y >= 0 && npcs[i].y < map_engine.get_height() &&
                        "NPC must stay within map bounds");
 
                 // 3C. Must not overlap another NPC
                 for (size_t j = i + 1; j < npcs.size(); ++j) {
                     if (npcs[j].active) {
-                        assert((npcs[i].x != npcs[j].x || npcs[i].y != npcs[j].y) &&
+                        FF1_ASSERT((npcs[i].x != npcs[j].x || npcs[i].y != npcs[j].y) &&
                                "NPCs must never occupy the exact same tile coordinate");
                     }
                 }
@@ -159,35 +159,51 @@ int main() {
         GameSaveData save;
         map_engine.load_map(0, MapType::STANDARD_MAP);
 
-        // Position player adjacent to an NPC at (11, 7) facing UP
-        save.player_x = 11;
-        save.player_y = 8;
+        // Find an active NPC on Conelia Town (Map 0) with adjacent walkable tiles below and to the right
+        const auto& init_npcs = map_engine.get_npcs();
+        int target_x = -1;
+        int target_y = -1;
+        for (const auto& npc : init_npcs) {
+            if (!npc.active) continue;
+            if (npc.x + 1 < map_engine.get_width() && npc.y + 1 < map_engine.get_height() &&
+                map_engine.can_move_to(npc.x, npc.y + 1, VehicleType::WALK, &save) &&
+                map_engine.can_move_to(npc.x + 1, npc.y, VehicleType::WALK, &save)) {
+                target_x = npc.x;
+                target_y = npc.y;
+                break;
+            }
+        }
+        FF1_ASSERT(target_x >= 0 && target_y >= 0 && "Expected an active interactable NPC in Conelia Town");
+
+        // Position player below the NPC facing UP
+        save.player_x = target_x;
+        save.player_y = target_y + 1;
         map_engine.set_player_facing(Direction::UP);
 
         std::string msg;
         int shop_id = -1, battle_id = -1;
         bool talked = map_engine.check_interaction(save, msg, shop_id, battle_id);
-        assert(talked && "Failed to interact with NPC at (11, 7)");
+        FF1_ASSERT(talked && "Failed to interact with NPC from below");
 
-        // Verify NPC at (11, 7) turned to face DOWN (toward player)
+        // Verify NPC turned to face DOWN (toward player)
         const auto& npcs = map_engine.get_npcs();
         for (const auto& npc : npcs) {
-            if (npc.x == 11 && npc.y == 7) {
-                assert(npc.facing == Direction::DOWN && "NPC must turn to face DOWN toward player");
+            if (npc.x == target_x && npc.y == target_y) {
+                FF1_ASSERT(npc.facing == Direction::DOWN && "NPC must turn to face DOWN toward player");
                 break;
             }
         }
 
-        // Test interaction from the right: Player at (12, 7) facing LEFT
-        save.player_x = 12;
-        save.player_y = 7;
+        // Test interaction from the right: Player facing LEFT
+        save.player_x = target_x + 1;
+        save.player_y = target_y;
         map_engine.set_player_facing(Direction::LEFT);
         talked = map_engine.check_interaction(save, msg, shop_id, battle_id);
-        assert(talked && "Failed to interact with NPC from right");
+        FF1_ASSERT(talked && "Failed to interact with NPC from right");
 
         for (const auto& npc : npcs) {
-            if (npc.x == 11 && npc.y == 7) {
-                assert(npc.facing == Direction::RIGHT && "NPC must turn to face RIGHT toward player");
+            if (npc.x == target_x && npc.y == target_y) {
+                FF1_ASSERT(npc.facing == Direction::RIGHT && "NPC must turn to face RIGHT toward player");
                 break;
             }
         }

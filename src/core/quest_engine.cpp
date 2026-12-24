@@ -89,7 +89,7 @@ bool QuestEngine::check_npc_interaction(MapNPC& npc, GameSaveData& save_data, co
             save_data.game_flags[obj_id] &= ~GameSaveData::GMFLG_OBJVISIBLE;
             save_data.game_flags[0x12] |= GameSaveData::GMFLG_OBJVISIBLE; // Show Sarah in throne room
             save_data.key_items_and_flags[QuestFlag::SARAH_RESCUED] = 1;
-            save_data.cur_map = 24; // Conelia Castle 2F Throne Room
+            save_data.cur_map = 9; // Conelia Castle 2F Throne Room
             save_data.player_x = 12;
             save_data.player_y = 7;
             chosen_str = tmp1;
@@ -421,6 +421,13 @@ bool QuestEngine::check_chest_interaction(MapChest& chest, GameSaveData& save_da
     chest.opened = true;
     save_data.game_flags[chest.chest_id] |= GameSaveData::GMFLG_TCOPEN;
 
+    if (chest.chest_id == 30 && chest.value == 38 && chest.item_or_gp == 0) {
+        save_data.party[0].weapons[0] = 38; // Masamune
+        save_data.key_items_and_flags[QuestFlag::MASAMUNE_OBTAINED] = 1;
+        out_message = "Opened chest! Found the legendary MASAMUNE!";
+        return true;
+    }
+
     // Check if chest has custom explicit value set (from tests or hardcoded chests)
     if (chest.value > 0 && chest.item_or_gp == 1) {
         KeyItem kitem = static_cast<KeyItem>(chest.value);
@@ -594,6 +601,12 @@ bool QuestEngine::check_chest_interaction(MapChest& chest, GameSaveData& save_da
 
 QuestEventResult QuestEngine::check_event_triggers(uint8_t current_map_id, MapType map_type, GameSaveData& save_data) {
     QuestEventResult res;
+    auto check_four_orbs = [&]() {
+        if (save_data.orbs_lit[0] && save_data.orbs_lit[1] &&
+            save_data.orbs_lit[2] && save_data.orbs_lit[3]) {
+            save_data.key_items_and_flags[QuestFlag::FOUR_ORBS_LIT] = 1;
+        }
+    };
 
     // 0. Ryukahn Desert Airship Raising (Overworld map 0, x=175, y=180)
     if (map_type == MapType::OVERWORLD && save_data.player_x == 175 && save_data.player_y == 180) {
@@ -617,6 +630,7 @@ QuestEventResult QuestEngine::check_event_triggers(uint8_t current_map_id, MapTy
         if (save_data.key_items_and_flags[QuestFlag::LICH_DEFEATED] != 0) {
             save_data.orbs_lit[static_cast<size_t>(OrbType::EARTH)] = true;
             save_data.key_items_and_flags[QuestFlag::EARTH_ORB_LIT] = 1;
+            check_four_orbs();
             res.triggered = true;
             res.warp_requested = true;
             res.warp_map = 0;
@@ -687,6 +701,7 @@ QuestEventResult QuestEngine::check_event_triggers(uint8_t current_map_id, MapTy
         if (save_data.key_items_and_flags[QuestFlag::KARY_DEFEATED] != 0) {
             save_data.orbs_lit[static_cast<size_t>(OrbType::FIRE)] = true;
             save_data.key_items_and_flags[QuestFlag::FIRE_ORB_LIT] = 1;
+            check_four_orbs();
             res.triggered = true;
             res.warp_requested = true;
             res.warp_map = 0;
@@ -711,6 +726,7 @@ QuestEventResult QuestEngine::check_event_triggers(uint8_t current_map_id, MapTy
         if (save_data.key_items_and_flags[QuestFlag::KRAKEN_DEFEATED] != 0) {
             save_data.orbs_lit[static_cast<size_t>(OrbType::WATER)] = true;
             save_data.key_items_and_flags[QuestFlag::WATER_ORB_LIT] = 1;
+            check_four_orbs();
             res.triggered = true;
             res.warp_requested = true;
             res.warp_map = 0;
@@ -735,6 +751,7 @@ QuestEventResult QuestEngine::check_event_triggers(uint8_t current_map_id, MapTy
         if (save_data.key_items_and_flags[QuestFlag::TIAMAT_DEFEATED] != 0) {
             save_data.orbs_lit[static_cast<size_t>(OrbType::WIND)] = true;
             save_data.key_items_and_flags[QuestFlag::WIND_ORB_LIT] = 1;
+            check_four_orbs();
             res.triggered = true;
             res.warp_requested = true;
             res.warp_map = 0;

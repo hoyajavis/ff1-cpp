@@ -1,5 +1,5 @@
 #include <iostream>
-#include <cassert>
+#include "test_harness.hpp"
 #include <vector>
 #include <array>
 #include "engine/qol_settings.hpp"
@@ -31,14 +31,14 @@ void test_smart_retargeting() {
     {
         QoLSettings qol;
         qol.apply_preset(GameplayPreset::MODERN_ENHANCED);
-        assert(qol.retarget_mode == RetargetMode::SMART_RETARGET);
+        FF1_ASSERT(qol.retarget_mode == RetargetMode::SMART_RETARGET);
 
         BattleEngine battle(loader, rng);
         battle.set_qol_settings(&qol);
         battle.start_battle(save, 0); // Formation 0 (multiple Imps)
 
         // Ensure at least 2 monsters exist
-        assert(battle.get_monsters().size() >= 2);
+        FF1_ASSERT(battle.get_monsters().size() >= 2);
 
         // Both Hero 0 and Hero 1 target Monster 0
         std::array<BattleAction, 4> actions = {
@@ -51,9 +51,9 @@ void test_smart_retargeting() {
         battle.process_turn(actions, save);
 
         // Monster 0 should be dead (slain by Hero 0), and Monster 1 should have taken damage from Hero 1's retargeted attack!
-        assert(!battle.get_monsters()[0].alive);
+        FF1_ASSERT(!battle.get_monsters()[0].alive);
         // Under smart retarget, Hero 1 should have redirected to Monster 1 (which is now dead or damaged)
-        assert(!battle.get_monsters()[1].alive || battle.get_monsters()[1].hp < battle.get_monsters()[1].max_hp);
+        FF1_ASSERT(!battle.get_monsters()[1].alive || battle.get_monsters()[1].hp < battle.get_monsters()[1].max_hp);
         std::cout << "  -> Smart Retargeting successfully redirected Hero 2 to living Monster 1!" << std::endl;
     }
 
@@ -61,13 +61,13 @@ void test_smart_retargeting() {
     {
         QoLSettings qol;
         qol.apply_preset(GameplayPreset::PURIST_1987);
-        assert(qol.retarget_mode == RetargetMode::AUTHENTIC_NES);
+        FF1_ASSERT(qol.retarget_mode == RetargetMode::AUTHENTIC_NES);
 
         BattleEngine battle(loader, rng);
         battle.set_qol_settings(&qol);
         battle.start_battle(save, 0);
 
-        assert(battle.get_monsters().size() >= 2);
+        FF1_ASSERT(battle.get_monsters().size() >= 2);
         uint16_t m1_initial_hp = battle.get_monsters()[1].hp;
 
         // Both Hero 0 and Hero 1 target Monster 0
@@ -81,9 +81,9 @@ void test_smart_retargeting() {
         battle.process_turn(actions, save);
 
         // Monster 0 slain by Hero 0
-        assert(!battle.get_monsters()[0].alive);
+        FF1_ASSERT(!battle.get_monsters()[0].alive);
         // Under Purist NES, Monster 1 should NOT be hit by Hero 1 (remains untouched at initial HP)
-        assert(battle.get_monsters()[1].hp == m1_initial_hp);
+        FF1_ASSERT(battle.get_monsters()[1].hp == m1_initial_hp);
         std::cout << "  -> Purist NES Mode preserved authentic Ineffective behavior on slain target!" << std::endl;
     }
 
@@ -106,7 +106,7 @@ void test_auto_battle_repeat() {
     battle.set_qol_settings(&qol);
 
     battle.start_battle(save, 0);
-    assert(!battle.has_last_round_actions());
+    FF1_ASSERT(!battle.has_last_round_actions());
 
     // Round 1 Actions
     std::array<BattleAction, 4> actions = {
@@ -117,12 +117,12 @@ void test_auto_battle_repeat() {
     };
     battle.process_turn(actions, save);
 
-    assert(battle.has_last_round_actions());
+    FF1_ASSERT(battle.has_last_round_actions());
 
     // Test repeat_last_round_actions
     bool repeated = battle.repeat_last_round_actions(save);
-    assert(repeated);
-    assert(battle.get_state() == BattleState::ROUND_EXECUTION);
+    FF1_ASSERT(repeated);
+    FF1_ASSERT(battle.get_state() == BattleState::ROUND_EXECUTION);
 
     std::cout << "  -> SUCCESS: Auto-Battle round repetition verified." << std::endl;
 }
@@ -131,11 +131,11 @@ void test_frame_timer_fast_forward() {
     std::cout << "Running Test: FrameTimer Speed Multipliers..." << std::endl;
     FrameTimer timer(60.0);
 
-    assert(timer.get_speed_multiplier() == 1.0f);
+    FF1_ASSERT(timer.get_speed_multiplier() == 1.0f);
     timer.set_speed_multiplier(3.0f);
-    assert(timer.get_speed_multiplier() == 3.0f);
+    FF1_ASSERT(timer.get_speed_multiplier() == 3.0f);
     timer.set_speed_multiplier(1.0f);
-    assert(timer.get_speed_multiplier() == 1.0f);
+    FF1_ASSERT(timer.get_speed_multiplier() == 1.0f);
 
     std::cout << "  -> SUCCESS: FrameTimer fast-forward scaling verified." << std::endl;
 }

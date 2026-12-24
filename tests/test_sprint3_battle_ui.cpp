@@ -1,6 +1,5 @@
-#define SDL_MAIN_HANDLED
 #include <iostream>
-#include <cassert>
+#include "test_harness.hpp"
 #include <vector>
 #include <array>
 #include "data/data_loader.hpp"
@@ -47,7 +46,7 @@ void test_us_ui_1_and_2_widescreen_stage_and_persistent_dashboard() {
             break;
         }
     }
-    assert(arena_has_pixels);
+    FF1_ASSERT(arena_has_pixels);
 
     // 2. Right-column Hero placement at X=410, Y=62..164
     bool hero_col_pixels = false;
@@ -57,7 +56,7 @@ void test_us_ui_1_and_2_widescreen_stage_and_persistent_dashboard() {
             break;
         }
     }
-    assert(hero_col_pixels);
+    FF1_ASSERT(hero_col_pixels);
 
     // 3. Persistent Party Dashboard at Bottom-Right (X=220..472, Y=175..262)
     bool dashboard_pixels = false;
@@ -67,7 +66,7 @@ void test_us_ui_1_and_2_widescreen_stage_and_persistent_dashboard() {
             break;
         }
     }
-    assert(dashboard_pixels);
+    FF1_ASSERT(dashboard_pixels);
 
     // 4. Persistence check: Set state to SUBMENU_MAGIC, verify dashboard is still rendered
     battle.set_state(BattleState::SUBMENU_MAGIC);
@@ -81,7 +80,7 @@ void test_us_ui_1_and_2_widescreen_stage_and_persistent_dashboard() {
             break;
         }
     }
-    assert(dashboard_still_rendered);
+    FF1_ASSERT(dashboard_still_rendered);
     std::cout << "  -> SUCCESS: Native 480x270 arena stage and persistent party dashboard verified." << std::endl;
 }
 
@@ -91,25 +90,25 @@ void test_us_ui_4_floating_billboards() {
     BattleBillboardManager mgr;
     mgr.spawn_damage(100.0f, 100.0f, 150, 4, true); // 150 dmg, 4 hits, crit
 
-    assert(mgr.get_billboards().size() == 1);
+    FF1_ASSERT(mgr.get_billboards().size() == 1);
     const auto& b = mgr.get_billboards()[0];
-    assert(b.text == "150");
-    assert(b.sub_text == "4 HITS!");
-    assert(b.is_crit);
-    assert(b.color == 0xFFFFD700); // Gold for crit
+    FF1_ASSERT(b.text == "150");
+    FF1_ASSERT(b.sub_text == "4 HITS!");
+    FF1_ASSERT(b.is_crit);
+    FF1_ASSERT(b.color == 0xFFFFD700); // Gold for crit
 
     // Update for 10 frames -> verify upward parabolic motion
     for (int i = 0; i < 10; ++i) {
         mgr.update();
     }
-    assert(mgr.get_billboards()[0].y < 100.0f); // Floated upwards
+    FF1_ASSERT(mgr.get_billboards()[0].y < 100.0f); // Floated upwards
     std::cout << "  -> Initial Y: 100.0 | Y after 10 ticks: " << mgr.get_billboards()[0].y << std::endl;
 
     // Update to expiration (>36 ticks)
     for (int i = 0; i < 30; ++i) {
         mgr.update();
     }
-    assert(mgr.get_billboards().empty()); // Cleared cleanly after max_timer
+    FF1_ASSERT(mgr.get_billboards().empty()); // Cleared cleanly after max_timer
     std::cout << "  -> SUCCESS: Billboard parabolic trajectory, color coding, and expiration verified." << std::endl;
 }
 
@@ -118,7 +117,7 @@ void test_us_ui_5_dynamic_fx_and_particles() {
 
     BattleFXManager fx;
     fx.spawn_slash(200.0f, 100.0f);
-    assert(!fx.get_particles().empty());
+    FF1_ASSERT(!fx.get_particles().empty());
     size_t initial_count = fx.get_particles().size();
     std::cout << "  -> Spawned " << initial_count << " weapon slash particles." << std::endl;
 
@@ -126,17 +125,17 @@ void test_us_ui_5_dynamic_fx_and_particles() {
     for (int i = 0; i < 10; ++i) {
         fx.update();
     }
-    assert(!fx.get_particles().empty());
+    FF1_ASSERT(!fx.get_particles().empty());
 
     // Expiration
     for (int i = 0; i < 20; ++i) {
         fx.update();
     }
-    assert(fx.get_particles().empty());
+    FF1_ASSERT(fx.get_particles().empty());
 
     // Spell particle test (Fire element 0x40)
     fx.spawn_spell_particles(150.0f, 80.0f, 0x40, 16);
-    assert(fx.get_particles().size() == 16);
+    FF1_ASSERT(fx.get_particles().size() == 16);
     std::cout << "  -> Spawned 16 Fire spell particles." << std::endl;
 
     std::cout << "  -> SUCCESS: Particle spawning, drag physics, and decay verified." << std::endl;
@@ -170,7 +169,7 @@ void test_us_ui_6_combat_velocity_and_speed_badge() {
             break;
         }
     }
-    assert(badge_rendered);
+    FF1_ASSERT(badge_rendered);
     std::cout << "  -> SUCCESS: Auto-Battle [AUTO 2x] speed badge verified." << std::endl;
 }
 

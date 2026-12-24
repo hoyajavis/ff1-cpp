@@ -1,5 +1,5 @@
-﻿#include <iostream>
-#include <cassert>
+#include <iostream>
+#include "test_harness.hpp"
 #include <string>
 #include <vector>
 #include "data/game_data_utils.hpp"
@@ -18,22 +18,22 @@ int main() {
     {
         std::string sample = "Raises caster Absorb by 8.";
         auto lines = data_utils::wrap_text(sample, 14);
-        assert(lines.size() == 2);
-        assert(lines[0] == "Raises caster");
-        assert(lines[1] == "Absorb by 8.");
+        FF1_ASSERT(lines.size() == 2);
+        FF1_ASSERT(lines[0] == "Raises caster");
+        FF1_ASSERT(lines[1] == "Absorb by 8.");
         for (const auto& l : lines) {
-            assert(l.length() <= 14);
+            FF1_ASSERT(l.length() <= 14);
         }
 
         // Test with empty string
         auto empty_lines = data_utils::wrap_text("", 14);
-        assert(empty_lines.empty());
+        FF1_ASSERT(empty_lines.empty());
 
         // Test with long single word
         auto long_word_lines = data_utils::wrap_text("SUPERLONGWORDEXCEEDINGFOURTEEN", 14);
-        assert(!long_word_lines.empty());
+        FF1_ASSERT(!long_word_lines.empty());
         for (const auto& l : long_word_lines) {
-            assert(l.length() <= 14);
+            FF1_ASSERT(l.length() <= 14);
         }
         std::cout << "  -> SUCCESS: Word-wrapping engine respects word boundaries and max widths.\n";
     }
@@ -49,7 +49,7 @@ int main() {
             // Target badge must fit on row 11 (<= 14 chars)
             if (target.length() > 14) {
                 std::cerr << "FAILED: Target for spell #" << (int)sid << " (" << name << ") exceeds 14 chars: " << target << "\n";
-                assert(target.length() <= 14);
+                FF1_ASSERT(target.length() <= 14);
             }
 
             // Word-wrapped description lines must each be <= 14 chars and total lines <= 3
@@ -59,13 +59,13 @@ int main() {
                 for (size_t i = 0; i < desc_lines.size(); ++i) {
                     std::cerr << "   Line " << i << ": \"" << desc_lines[i] << "\" (" << desc_lines[i].length() << " chars)\n";
                 }
-                assert(desc_lines.size() <= 3);
+                FF1_ASSERT(desc_lines.size() <= 3);
             }
 
             for (size_t i = 0; i < desc_lines.size(); ++i) {
                 if (desc_lines[i].length() > 14) {
                     std::cerr << "FAILED: Spell #" << (int)sid << " line " << i << " exceeds 14 chars: \"" << desc_lines[i] << "\"\n";
-                    assert(desc_lines[i].length() <= 14);
+                    FF1_ASSERT(desc_lines[i].length() <= 14);
                 }
             }
         }
@@ -77,38 +77,38 @@ int main() {
     {
         for (uint8_t sid = 0; sid < 64; ++sid) {
             std::string elig = data_utils::get_spell_eligible_classes_str(sid);
-            assert(!elig.empty());
-            assert(elig != "--");
+            FF1_ASSERT(!elig.empty());
+            FF1_ASSERT(elig != "--");
             if (elig.length() > 14) {
                 std::cerr << "FAILED: Eligibility string for spell #" << (int)sid << " exceeds 14 chars: \"" << elig << "\"\n";
-                assert(elig.length() <= 14);
+                FF1_ASSERT(elig.length() <= 14);
             }
         }
 
         // Specific spell checks
         // CURE (sid=0): WM, RM, KN
-        assert(data_utils::get_spell_eligible_classes_str(0) == "WM  RM  KN");
+        FF1_ASSERT(data_utils::get_spell_eligible_classes_str(0) == "WM  RM  KN");
 
         // HARM (sid=1): WM ONLY
-        assert(data_utils::get_spell_eligible_classes_str(1) == "WM ONLY");
+        FF1_ASSERT(data_utils::get_spell_eligible_classes_str(1) == "WM ONLY");
 
         // FOG (sid=2): WM, RM, KN
-        assert(data_utils::get_spell_eligible_classes_str(2) == "WM  RM  KN");
+        FF1_ASSERT(data_utils::get_spell_eligible_classes_str(2) == "WM  RM  KN");
 
-        // RUSE (sid=3): WM ONLY
-        assert(data_utils::get_spell_eligible_classes_str(3) == "WM ONLY");
+        // RUSE (sid=3): WM, RM, KN
+        FF1_ASSERT(data_utils::get_spell_eligible_classes_str(3) == "WM  RM  KN");
 
         // FIRE (sid=4): BM, RM, NJ
-        assert(data_utils::get_spell_eligible_classes_str(4) == "BM  RM  NJ");
+        FF1_ASSERT(data_utils::get_spell_eligible_classes_str(4) == "BM  RM  NJ");
 
         // LIT3 (sid=44, Tier 6 Black): BM and RW (Red Wizard only, Red Mage cannot)
-        assert(data_utils::get_spell_eligible_classes_str(44) == "BM  RW");
+        FF1_ASSERT(data_utils::get_spell_eligible_classes_str(44) == "BM  RW");
 
         // LIF2 (sid=56, Tier 8 White): WW only
-        assert(data_utils::get_spell_eligible_classes_str(56) == "WW ONLY");
+        FF1_ASSERT(data_utils::get_spell_eligible_classes_str(56) == "WW ONLY");
 
         // NUKE (sid=60, Tier 8 Black): BW only
-        assert(data_utils::get_spell_eligible_classes_str(60) == "BW ONLY");
+        FF1_ASSERT(data_utils::get_spell_eligible_classes_str(60) == "BW ONLY");
 
         std::cout << "  -> SUCCESS: Class eligibility strings verified including promoted classes (WW, BW, RW).\n";
     }

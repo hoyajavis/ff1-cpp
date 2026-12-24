@@ -682,6 +682,13 @@ void CRTPipeline::process_frame(
                         b += b_mid * glow_factor;
                     }
 
+                    if ((y & 1) != 0 && scan_intensity > 0.001f) {
+                        float scan_dim = 1.0f - scan_intensity * (1.0f - luma * 0.45f);
+                        r *= scan_dim;
+                        g *= scan_dim;
+                        b *= scan_dim;
+                    }
+
                     if (vignette > 0.001f) {
                         float vx = (static_cast<float>(x) * inv_w - 0.5f) * 2.0f;
                         float vig_factor = 1.0f - ((vx * vx) * vignette * 0.5f + vy_sq_term);

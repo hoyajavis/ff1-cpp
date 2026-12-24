@@ -1,5 +1,4 @@
-#undef NDEBUG
-#include <cassert>
+#include "test_harness.hpp"
 #include <cstring>
 #include "data/game_types.hpp"
 #include "state/save_system.hpp"
@@ -27,15 +26,15 @@ static void test_add_and_assign() {
     auto s = make_party();
     // FIRE = spell_id 4 (Black, tier 0)
     int ci = SpellInventory::add_copy(s, 4);
-    assert(ci >= 0);
-    assert(s.spell_inventory[ci].spell_id == 4);
-    assert(s.spell_inventory[ci].equipped_hero == 0xFF);
+    FF1_ASSERT(ci >= 0);
+    FF1_ASSERT(s.spell_inventory[ci].spell_id == 4);
+    FF1_ASSERT(s.spell_inventory[ci].equipped_hero == 0xFF);
     bool ok = SpellInventory::assign(s, ci, 0, 0, 0);
-    assert(ok);
-    assert(s.spell_inventory[ci].equipped_hero == 0);
-    assert(s.spell_inventory[ci].equipped_tier == 0);
-    assert(s.spell_inventory[ci].equipped_slot == 0);
-    assert(s.party[0].spells[0][0] == 4);
+    FF1_ASSERT(ok);
+    FF1_ASSERT(s.spell_inventory[ci].equipped_hero == 0);
+    FF1_ASSERT(s.spell_inventory[ci].equipped_tier == 0);
+    FF1_ASSERT(s.spell_inventory[ci].equipped_slot == 0);
+    FF1_ASSERT(s.party[0].spells[0][0] == 4);
     printf("  PASS\n");
 }
 
@@ -44,17 +43,17 @@ static void test_duplicate_purchase() {
     auto s = make_party();
     int ci0 = SpellInventory::add_copy(s, 4);
     int ci1 = SpellInventory::add_copy(s, 4);
-    assert(ci0 >= 0 && ci1 >= 0 && ci0 != ci1);
-    assert(SpellInventory::assign(s, ci0, 0, 0, 0));
+    FF1_ASSERT(ci0 >= 0 && ci1 >= 0 && ci0 != ci1);
+    FF1_ASSERT(SpellInventory::assign(s, ci0, 0, 0, 0));
     // hero1 is WHITE_MAGE, cannot learn Black spell — should fail
     bool wm_fail = SpellInventory::assign(s, ci1, 1, 0, 0);
-    assert(!wm_fail);
+    FF1_ASSERT(!wm_fail);
     // Assign to hero3 RED_MAGE who can learn Black tier 1
-    assert(SpellInventory::assign(s, ci1, 3, 0, 0));
-    assert(s.party[0].spells[0][0] == 4);
-    assert(s.party[3].spells[0][0] == 4);
+    FF1_ASSERT(SpellInventory::assign(s, ci1, 3, 0, 0));
+    FF1_ASSERT(s.party[0].spells[0][0] == 4);
+    FF1_ASSERT(s.party[3].spells[0][0] == 4);
     auto copies = SpellInventory::get_copies_of(s, 4);
-    assert(copies.size() == 2);
+    FF1_ASSERT(copies.size() == 2);
     printf("  PASS\n");
 }
 
@@ -63,12 +62,12 @@ static void test_unassign() {
     auto s = make_party();
     int ci = SpellInventory::add_copy(s, 4);
     SpellInventory::assign(s, ci, 0, 0, 0);
-    assert(s.party[0].spells[0][0] == 4);
+    FF1_ASSERT(s.party[0].spells[0][0] == 4);
     bool ok = SpellInventory::unassign(s, ci);
-    assert(ok);
-    assert(s.party[0].spells[0][0] == 0xFF);
-    assert(s.spell_inventory[ci].equipped_hero == 0xFF);
-    assert(SpellInventory::count_unassigned(s, 4) == 1);
+    FF1_ASSERT(ok);
+    FF1_ASSERT(s.party[0].spells[0][0] == 0xFF);
+    FF1_ASSERT(s.spell_inventory[ci].equipped_hero == 0xFF);
+    FF1_ASSERT(SpellInventory::count_unassigned(s, 4) == 1);
     printf("  PASS\n");
 }
 
@@ -77,11 +76,11 @@ static void test_move() {
     auto s = make_party();
     int ci = SpellInventory::add_copy(s, 4);
     SpellInventory::assign(s, ci, 0, 0, 0);
-    assert(s.party[0].spells[0][0] == 4);
+    FF1_ASSERT(s.party[0].spells[0][0] == 4);
     bool ok = SpellInventory::move(s, ci, 3, 0, 0);
-    assert(ok);
-    assert(s.party[0].spells[0][0] == 0xFF);
-    assert(s.party[3].spells[0][0] == 4);
+    FF1_ASSERT(ok);
+    FF1_ASSERT(s.party[0].spells[0][0] == 0xFF);
+    FF1_ASSERT(s.party[3].spells[0][0] == 4);
     printf("  PASS\n");
 }
 
@@ -90,8 +89,8 @@ static void test_eligibility() {
     auto s = make_party();
     int ci = SpellInventory::add_copy(s, 4); // FIRE = Black magic
     bool ok = SpellInventory::assign(s, ci, 2, 0, 0); // hero2=WARRIOR
-    assert(!ok);
-    assert(s.spell_inventory[ci].equipped_hero == 0xFF); // still unassigned
+    FF1_ASSERT(!ok);
+    FF1_ASSERT(s.spell_inventory[ci].equipped_hero == 0xFF); // still unassigned
     printf("  PASS\n");
 }
 
@@ -100,10 +99,10 @@ static void test_cap() {
     auto s = make_party();
     for (int i = 0; i < 128; ++i) {
         int ci = SpellInventory::add_copy(s, 4);
-        assert(ci >= 0);
+        FF1_ASSERT(ci >= 0);
     }
     int ci = SpellInventory::add_copy(s, 4);
-    assert(ci == -1);
+    FF1_ASSERT(ci == -1);
     printf("  PASS\n");
 }
 
@@ -115,7 +114,7 @@ static void test_sync() {
     // Deliberately corrupt the spell array
     s.party[0].spells[0][0] = 0xFF;
     SpellInventory::sync_hero_spells(s, 0);
-    assert(s.party[0].spells[0][0] == 4);
+    FF1_ASSERT(s.party[0].spells[0][0] == 4);
     printf("  PASS\n");
 }
 
@@ -127,14 +126,14 @@ static void test_migrate() {
     s.party[3].spells[0][0] = 4; // FIRE on hero3 (RED_MAGE)
     SpellInventory::migrate_from_hero_spells(s);
     auto copies = SpellInventory::get_copies_of(s, 4);
-    assert(copies.size() == 2);
+    FF1_ASSERT(copies.size() == 2);
     bool found0 = false, found3 = false;
     for (int idx : copies) {
         if (s.spell_inventory[idx].equipped_hero == 0) found0 = true;
         if (s.spell_inventory[idx].equipped_hero == 3) found3 = true;
     }
-    assert(found0);
-    assert(found3);
+    FF1_ASSERT(found0);
+    FF1_ASSERT(found3);
     printf("  PASS\n");
 }
 

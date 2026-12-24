@@ -228,14 +228,9 @@ bool DataLoader::load_enemies() {
 
         if (names_data.size() >= 256 && (i * 2 + 1) < names_data.size()) {
             uint16_t ptr = names_data[i * 2] | (names_data[i * 2 + 1] << 8);
-            if (ptr >= 0x94E0) {
+            if (ptr >= 0x94E0 && static_cast<size_t>(ptr - 0x94E0) < names_data.size()) {
                 size_t off = ptr - 0x94E0;
-                std::string name_str;
-                while (off < names_data.size() && names_data[off] != 0x00) {
-                    name_str += TextDecoder::decode_char(names_data[off]);
-                    off++;
-                }
-                e.name = name_str;
+                e.name = TextDecoder::decode_null_terminated(names_data.data() + off, names_data.size() - off);
             } else {
                 e.name = "ENEM" + std::to_string(i);
             }
@@ -249,7 +244,11 @@ bool DataLoader::load_enemies() {
 }
 
 bool DataLoader::load_formations() {
-    auto domains_data = read_binary_file("0B_8000_battledomains.bin");
+    std::string domains_file = "0B_8000_battledomains.bin";
+    if (AssetResolver::resolve_asset_path(base_path_, domains_file).empty()) {
+        domains_file = "0B_8000_unknown.bin";
+    }
+    auto domains_data = read_binary_file(domains_file);
     if (!domains_data.empty()) {
         battle_domains_ = domains_data;
     }

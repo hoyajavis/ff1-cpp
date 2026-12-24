@@ -1,6 +1,5 @@
-#define SDL_MAIN_HANDLED
 #include <iostream>
-#include <cassert>
+#include "test_harness.hpp"
 #include <string>
 #include <fstream>
 #include "engine/qol_settings.hpp"
@@ -13,14 +12,14 @@ void test_us_7_1_visual_accessibility() {
 
     QoLSettings qol;
     // Default settings
-    assert(!qol.high_contrast_ui);
-    assert(qol.screen_shake_enabled);
+    FF1_ASSERT(!qol.high_contrast_ui);
+    FF1_ASSERT(qol.screen_shake_enabled);
 
     // Toggle high-contrast UI mode
     qol.high_contrast_ui = true;
     qol.screen_shake_enabled = false;
-    assert(qol.high_contrast_ui);
-    assert(!qol.screen_shake_enabled);
+    FF1_ASSERT(qol.high_contrast_ui);
+    FF1_ASSERT(!qol.screen_shake_enabled);
 
     std::cout << "  -> High-Contrast UI: " << (qol.high_contrast_ui ? "ENABLED" : "DISABLED") << std::endl;
     std::cout << "  -> Screen Shake: " << (qol.screen_shake_enabled ? "ENABLED" : "DISABLED") << std::endl;
@@ -32,21 +31,21 @@ void test_us_7_2_audio_volume_controls() {
 
     AudioEngine audio;
     bool init_ok = audio.init();
-    assert(init_ok);
+    FF1_ASSERT(init_ok);
 
     // Default volume: 100%
-    assert(audio.get_master_volume() == 100);
-    assert(audio.get_bgm_volume() == 100);
-    assert(audio.get_sfx_volume() == 100);
+    FF1_ASSERT(audio.get_master_volume() == 100);
+    FF1_ASSERT(audio.get_bgm_volume() == 100);
+    FF1_ASSERT(audio.get_sfx_volume() == 100);
 
     // Set custom volumes
     audio.set_master_volume(85);
     audio.set_bgm_volume(60);
     audio.set_sfx_volume(75);
 
-    assert(audio.get_master_volume() == 85);
-    assert(audio.get_bgm_volume() == 60);
-    assert(audio.get_sfx_volume() == 75);
+    FF1_ASSERT(audio.get_master_volume() == 85);
+    FF1_ASSERT(audio.get_bgm_volume() == 60);
+    FF1_ASSERT(audio.get_sfx_volume() == 75);
 
     std::cout << "  -> Master Volume: " << (int)audio.get_master_volume() << "%" << std::endl;
     std::cout << "  -> BGM Volume: " << (int)audio.get_bgm_volume() << "%" << std::endl;
@@ -74,25 +73,25 @@ void test_us_7_3_configuration_persistence() {
 
     // 2. Save config
     bool saved = config.save_to_file(config_path);
-    assert(saved);
+    FF1_ASSERT(saved);
     std::cout << "  -> Serialized config saved to " << config_path << std::endl;
 
     // 3. Load into fresh instance
     QoLSettings loaded_config;
     bool loaded = loaded_config.load_from_file(config_path);
-    assert(loaded);
+    FF1_ASSERT(loaded);
 
     // 4. Verify deserialized integrity
-    assert(loaded_config.active_preset == GameplayPreset::CUSTOM);
-    assert(loaded_config.crt_shader_enabled == true);
-    assert(loaded_config.audio_mode == AudioMode::AUTHENTIC_CHIPTUNE);
-    assert(loaded_config.high_contrast_ui == true);
-    assert(loaded_config.screen_shake_enabled == false);
-    assert(loaded_config.master_volume == 80);
-    assert(loaded_config.bgm_volume == 65);
-    assert(loaded_config.sfx_volume == 90);
-    assert(loaded_config.enable_dash_sprint == true);
-    assert(loaded_config.bulk_shop_purchase == true);
+    FF1_ASSERT(loaded_config.active_preset == GameplayPreset::CUSTOM);
+    FF1_ASSERT(loaded_config.crt_shader_enabled == true);
+    FF1_ASSERT(loaded_config.audio_mode == AudioMode::AUTHENTIC_CHIPTUNE);
+    FF1_ASSERT(loaded_config.high_contrast_ui == true);
+    FF1_ASSERT(loaded_config.screen_shake_enabled == false);
+    FF1_ASSERT(loaded_config.master_volume == 80);
+    FF1_ASSERT(loaded_config.bgm_volume == 65);
+    FF1_ASSERT(loaded_config.sfx_volume == 90);
+    FF1_ASSERT(loaded_config.enable_dash_sprint == true);
+    FF1_ASSERT(loaded_config.bulk_shop_purchase == true);
 
     // Cleanup test file
     std::remove(config_path.c_str());
@@ -116,7 +115,7 @@ void test_us_7_4_tabbed_configuration_menus() {
 
     DataLoader loader;
     bool data_ok = loader.load_all();
-    assert(data_ok);
+    FF1_ASSERT(data_ok);
     MapLoader map_loader;
     RNG rng;
 
@@ -135,62 +134,62 @@ void test_us_7_4_tabbed_configuration_menus() {
     for (int i = 0; i < 5; ++i) {
         menu.handle_input(InputKey::DOWN, save, map_eng, audio, msg);
     }
-    assert(menu.get_main_cursor() == 5);
+    FF1_ASSERT(menu.get_main_cursor() == 5);
     menu.handle_input(InputKey::CONFIRM, save, map_eng, audio, msg);
-    assert(menu.get_state() == MenuState::CONFIG_MENU);
-    assert(menu.get_config_tab() == ConfigTab::DISPLAY);
+    FF1_ASSERT(menu.get_state() == MenuState::CONFIG_MENU);
+    FF1_ASSERT(menu.get_config_tab() == ConfigTab::DISPLAY);
 
     // 1. In DISPLAY tab: change CRT preset to CURVED
     menu.handle_input(InputKey::RIGHT, save, map_eng, audio, msg);
-    assert(qol.crt_preset == CRTPreset::CURVED_VINTAGE_CRT);
+    FF1_ASSERT(qol.crt_preset == CRTPreset::CURVED_VINTAGE_CRT);
     std::cout << "  -> DISPLAY Tab: CRT preset changed to CURVED_VINTAGE_CRT." << std::endl;
 
     // 2. Cycle to AUDIO tab via SELECT
     menu.handle_input(InputKey::SELECT, save, map_eng, audio, msg);
-    assert(menu.get_config_tab() == ConfigTab::AUDIO);
+    FF1_ASSERT(menu.get_config_tab() == ConfigTab::AUDIO);
 
     // Toggle Audio mode to AUTHENTIC_CHIPTUNE
     menu.handle_input(InputKey::CONFIRM, save, map_eng, audio, msg);
-    assert(qol.audio_mode == AudioMode::AUTHENTIC_CHIPTUNE);
+    FF1_ASSERT(qol.audio_mode == AudioMode::AUTHENTIC_CHIPTUNE);
 
     // Adjust Master Volume (down by 5%)
     menu.handle_input(InputKey::DOWN, save, map_eng, audio, msg); // channel stealing
     menu.handle_input(InputKey::DOWN, save, map_eng, audio, msg); // master volume (index 2)
-    assert(menu.get_config_cursor() == 2);
+    FF1_ASSERT(menu.get_config_cursor() == 2);
     menu.handle_input(InputKey::LEFT, save, map_eng, audio, msg);
-    assert(qol.master_volume == 95);
+    FF1_ASSERT(qol.master_volume == 95);
     std::cout << "  -> AUDIO Tab: Mode toggled to 2A03, Master Volume reduced to 95%." << std::endl;
 
     // 3. Cycle to GAMEPLAY tab via SELECT
     menu.handle_input(InputKey::SELECT, save, map_eng, audio, msg);
-    assert(menu.get_config_tab() == ConfigTab::GAMEPLAY);
+    FF1_ASSERT(menu.get_config_tab() == ConfigTab::GAMEPLAY);
 
     // 4. Cycle to QOL_UI tab via SELECT
     menu.handle_input(InputKey::SELECT, save, map_eng, audio, msg);
-    assert(menu.get_config_tab() == ConfigTab::QOL_UI);
+    FF1_ASSERT(menu.get_config_tab() == ConfigTab::QOL_UI);
 
     // Toggle Shop Quantity Slider (index 0)
-    assert(qol.bulk_shop_purchase == true);
+    FF1_ASSERT(qol.bulk_shop_purchase == true);
     menu.handle_input(InputKey::CONFIRM, save, map_eng, audio, msg);
-    assert(qol.bulk_shop_purchase == false);
+    FF1_ASSERT(qol.bulk_shop_purchase == false);
     std::cout << "  -> QOL_UI Tab: Bulk shop toggle mutated." << std::endl;
 
     // 5. Test IntroEngine custom configuration tab navigation
     IntroEngine intro;
     intro.set_qol_settings(&qol);
-    intro.handle_input(InputKey::DOWN, false); // New game
-    intro.handle_input(InputKey::CONFIRM, false); // Preset select
+    intro.reset_to_title();
+    intro.handle_input(InputKey::CONFIRM, false); // New game -> Preset select
     // Move to CUSTOM
     intro.handle_input(InputKey::DOWN, false);
     intro.handle_input(InputKey::DOWN, false);
     intro.handle_input(InputKey::DOWN, false);
     intro.handle_input(InputKey::CONFIRM, false); // Open custom config
-    assert(intro.get_state() == IntroState::CUSTOM_CONFIG);
-    assert(intro.get_custom_tab() == ConfigTab::DISPLAY);
+    FF1_ASSERT(intro.get_state() == IntroState::CUSTOM_CONFIG);
+    FF1_ASSERT(intro.get_custom_tab() == ConfigTab::DISPLAY);
 
     // Cycle custom tab
     intro.handle_input(InputKey::SELECT, false);
-    assert(intro.get_custom_tab() == ConfigTab::AUDIO);
+    FF1_ASSERT(intro.get_custom_tab() == ConfigTab::AUDIO);
     std::cout << "  -> IntroEngine Custom Config: Tab navigation verified." << std::endl;
 
     std::cout << "  -> SUCCESS: Tabbed configuration menus verified across all 4 categories." << std::endl;
@@ -201,11 +200,11 @@ void test_us_7_5_inn_and_overworld_save_continuity() {
 
     DataLoader loader;
     bool data_ok = loader.load_all();
-    assert(data_ok);
+    FF1_ASSERT(data_ok);
 
     MapLoader map_loader;
     bool maps_ok = map_loader.load_all_maps(&loader);
-    assert(maps_ok);
+    FF1_ASSERT(maps_ok);
 
     RNG rng;
     MapEngine map_eng(loader, map_loader, rng);
@@ -221,21 +220,21 @@ void test_us_7_5_inn_and_overworld_save_continuity() {
 
     const std::string inn_save_path = "test_inn_save.sav";
     bool saved_inn = SaveSystem::save_game(inn_save_path, inn_save);
-    assert(saved_inn);
+    FF1_ASSERT(saved_inn);
 
     GameSaveData loaded_inn;
     bool loaded_ok = SaveSystem::load_game(inn_save_path, loaded_inn);
-    assert(loaded_ok);
-    assert(loaded_inn.in_overworld == false);
-    assert(loaded_inn.cur_map == 0);
-    assert(loaded_inn.player_x == 7);
-    assert(loaded_inn.player_y == 21);
+    FF1_ASSERT(loaded_ok);
+    FF1_ASSERT(loaded_inn.in_overworld == false);
+    FF1_ASSERT(loaded_inn.cur_map == 0);
+    FF1_ASSERT(loaded_inn.player_x == 7);
+    FF1_ASSERT(loaded_inn.player_y == 21);
 
     // Verify correct map is loaded (Conelia Town Standard Map, NOT Overworld)
     map_eng.load_map(loaded_inn.cur_map, loaded_inn.in_overworld ? MapType::OVERWORLD : MapType::STANDARD_MAP);
-    assert(map_eng.get_map_type() == MapType::STANDARD_MAP);
-    assert(map_eng.get_map_name() == "Conelia Town");
-    assert(!map_eng.get_npcs().empty());
+    FF1_ASSERT(map_eng.get_map_type() == MapType::STANDARD_MAP);
+    FF1_ASSERT(map_eng.get_map_name() == "Conelia Town");
+    FF1_ASSERT(!map_eng.get_npcs().empty());
     std::cout << "  -> Conelia Inn Save: Successfully loaded into Conelia Town (Map 0, Standard Map) at (7, 21)." << std::endl;
 
     // 2. Test Overworld Save (e.g. Tent/Cabin on Overworld at (153, 163))
@@ -249,20 +248,20 @@ void test_us_7_5_inn_and_overworld_save_continuity() {
 
     const std::string ow_save_path = "test_ow_save.sav";
     bool saved_ow = SaveSystem::save_game(ow_save_path, ow_save);
-    assert(saved_ow);
+    FF1_ASSERT(saved_ow);
 
     GameSaveData loaded_ow;
     bool loaded_ow_ok = SaveSystem::load_game(ow_save_path, loaded_ow);
-    assert(loaded_ow_ok);
-    assert(loaded_ow.in_overworld == true);
-    assert(loaded_ow.cur_map == 0);
-    assert(loaded_ow.player_x == 153);
-    assert(loaded_ow.player_y == 163);
+    FF1_ASSERT(loaded_ow_ok);
+    FF1_ASSERT(loaded_ow.in_overworld == true);
+    FF1_ASSERT(loaded_ow.cur_map == 0);
+    FF1_ASSERT(loaded_ow.player_x == 153);
+    FF1_ASSERT(loaded_ow.player_y == 163);
 
     // Verify Overworld map is loaded with NO town NPCs
     map_eng.load_map(0, MapType::OVERWORLD);
-    assert(map_eng.get_map_type() == MapType::OVERWORLD);
-    assert(map_eng.get_npcs().empty());
+    FF1_ASSERT(map_eng.get_map_type() == MapType::OVERWORLD);
+    FF1_ASSERT(map_eng.get_npcs().empty());
     std::cout << "  -> Overworld Save: Successfully loaded into Overworld (256x256) with 0 standard NPCs." << std::endl;
 
     std::cout << "  -> SUCCESS: Inn and Overworld save continuity verified." << std::endl;

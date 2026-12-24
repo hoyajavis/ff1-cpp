@@ -20,6 +20,7 @@ class MiniGameEngine;
 class IntroEngine;
 class MenuEngine;
 class DataLoader;
+class InputManager;
 struct MapNPC;
 
 class Renderer {
@@ -63,16 +64,16 @@ public:
     void draw_puzzle(const MiniGameEngine& minigame, const DataLoader& loader);
 
     // Field Menu & Sub-Screens
-    void draw_main_menu(const class MenuEngine& menu, const GameSaveData& save_data, const DataLoader& loader);
-    void draw_item_menu(const class MenuEngine& menu, const GameSaveData& save_data, const DataLoader& loader);
-    void draw_equip_menu(const class MenuEngine& menu, const GameSaveData& save_data, const DataLoader& loader);
-    void draw_magic_menu(const class MenuEngine& menu, const GameSaveData& save_data, const DataLoader& loader);
-    void draw_status_menu(const class MenuEngine& menu, const GameSaveData& save_data, const DataLoader& loader);
-    void draw_config_menu(const class MenuEngine& menu, const QoLSettings* qol, const class InputManager* input = nullptr);
-    void draw_bestiary_screen(const class MenuEngine& menu, const GameSaveData& save_data, const DataLoader& loader);
+    void draw_main_menu(const MenuEngine& menu, const GameSaveData& save_data, const DataLoader& loader);
+    void draw_item_menu(const MenuEngine& menu, const GameSaveData& save_data, const DataLoader& loader);
+    void draw_equip_menu(const MenuEngine& menu, const GameSaveData& save_data, const DataLoader& loader);
+    void draw_magic_menu(const MenuEngine& menu, const GameSaveData& save_data, const DataLoader& loader);
+    void draw_status_menu(const MenuEngine& menu, const GameSaveData& save_data, const DataLoader& loader);
+    void draw_config_menu(const MenuEngine& menu, const QoLSettings* qol, const InputManager* input = nullptr);
+    void draw_bestiary_screen(const MenuEngine& menu, const GameSaveData& save_data, const DataLoader& loader);
     void draw_world_map_screen(const DataLoader& loader, int player_x, int player_y);
     void draw_world_map_screen(const DataLoader& loader, const GameSaveData& save_data);
-    void draw_shop(const class MenuEngine& menu, const GameSaveData& save_data, const DataLoader& loader);
+    void draw_shop(const MenuEngine& menu, const GameSaveData& save_data, const DataLoader& loader);
     void draw_dialogue_box(const std::string& page_text, bool has_more_pages = false, int page = 0, int total_pages = 1);
 
     // Non-intrusive HUD Overlays (US-1.1) & Legacy Sidebars

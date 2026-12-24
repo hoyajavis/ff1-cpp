@@ -1,6 +1,5 @@
-#define SDL_MAIN_HANDLED
 #include <iostream>
-#include <cassert>
+#include "test_harness.hpp"
 #include <string>
 #include <fstream>
 #include "data/data_loader.hpp"
@@ -56,7 +55,7 @@ void test_us_6_1_overworld_minimap_overlay() {
             }
         }
     }
-    assert(has_minimap_pixels);
+    FF1_ASSERT(has_minimap_pixels);
     std::cout << "  -> SUCCESS: Overworld 256x256 downsampled minimap, ship, airship, and player dot verified." << std::endl;
 }
 
@@ -72,13 +71,13 @@ void test_us_6_2_dash_traversal() {
 
     // Standard walk mode
     map.set_dash_mode(false);
-    assert(!map.is_dash_active());
-    assert(map.get_step_frames() == 4);
+    FF1_ASSERT(!map.is_dash_active());
+    FF1_ASSERT(map.get_step_frames() == 4);
 
     // Dash mode enabled
     map.set_dash_mode(true);
-    assert(map.is_dash_active());
-    assert(map.get_step_frames() == 2); // 2x velocity
+    FF1_ASSERT(map.is_dash_active());
+    FF1_ASSERT(map.get_step_frames() == 2); // 2x velocity
 
     std::cout << "  -> Walk step: 4 frames | Dash step: 2 frames (2x velocity)" << std::endl;
     std::cout << "  -> SUCCESS: Dash mode and movement timing verified." << std::endl;
@@ -100,23 +99,23 @@ void test_us_6_3_suspend_quicksave_and_deletion() {
 
     // 1. Save Suspend
     bool saved = SaveSystem::save_suspend(suspend_path, save);
-    assert(saved);
-    assert(SaveSystem::has_suspend_save(suspend_path));
+    FF1_ASSERT(saved);
+    FF1_ASSERT(SaveSystem::has_suspend_save(suspend_path));
     std::cout << "  -> Suspend quicksave written to " << suspend_path << std::endl;
 
     // 2. Load and Consume Suspend
     GameSaveData loaded_save;
     bool loaded = SaveSystem::load_and_consume_suspend(suspend_path, loaded_save);
-    assert(loaded);
-    assert(loaded_save.gold == 7777);
-    assert(loaded_save.player_x == 123);
-    assert(loaded_save.player_y == 45);
-    assert(loaded_save.airship_visible);
+    FF1_ASSERT(loaded);
+    FF1_ASSERT(loaded_save.gold == 7777);
+    FF1_ASSERT(loaded_save.player_x == 123);
+    FF1_ASSERT(loaded_save.player_y == 45);
+    FF1_ASSERT(loaded_save.airship_visible);
     std::cout << "  -> Loaded session: Gold=" << loaded_save.gold << ", Pos=(" << (int)loaded_save.player_x << "," << (int)loaded_save.player_y << ")" << std::endl;
 
     // 3. Verify Suspend File was Deleted from disk to prevent save-scumming
     bool still_exists = SaveSystem::has_suspend_save(suspend_path);
-    assert(!still_exists);
+    FF1_ASSERT(!still_exists);
     std::cout << "  -> Suspend file auto-deleted from disk after loading (save-scum protection active)." << std::endl;
 
     std::cout << "  -> SUCCESS: Suspend quicksave creation, deserialization, and auto-deletion verified." << std::endl;

@@ -1141,17 +1141,17 @@ bool ShopEngine::restock_all_potions(GameSaveData& save_data, uint32_t& out_gold
     }
 
     // Prioritize Heal (60 GP), then Pure (75 GP), then Soft (800 GP)
-    uint8_t heal_bought = std::min<uint8_t>(heal_needed, static_cast<uint8_t>(save_data.gold / 60));
+    uint8_t heal_bought = static_cast<uint8_t>(std::min<uint32_t>(heal_needed, save_data.gold / 60));
     save_data.gold -= (heal_bought * 60);
     save_data.consumables.heal_potions += heal_bought;
     out_gold_spent += (heal_bought * 60);
 
-    uint8_t pure_bought = std::min<uint8_t>(pure_needed, static_cast<uint8_t>(save_data.gold / 75));
+    uint8_t pure_bought = static_cast<uint8_t>(std::min<uint32_t>(pure_needed, save_data.gold / 75));
     save_data.gold -= (pure_bought * 75);
     save_data.consumables.pure_potions += pure_bought;
     out_gold_spent += (pure_bought * 75);
 
-    uint8_t soft_bought = std::min<uint8_t>(soft_needed, static_cast<uint8_t>(save_data.gold / 800));
+    uint8_t soft_bought = static_cast<uint8_t>(std::min<uint32_t>(soft_needed, save_data.gold / 800));
     save_data.gold -= (soft_bought * 800);
     save_data.consumables.soft_potions += soft_bought;
     out_gold_spent += (soft_bought * 800);

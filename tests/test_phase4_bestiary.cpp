@@ -1,5 +1,5 @@
 #include <iostream>
-#include <cassert>
+#include "test_harness.hpp"
 #include "data/data_loader.hpp"
 #include "data/map_loader.hpp"
 #include "engine/rng.hpp"
@@ -51,7 +51,7 @@ int main() {
 
     DataLoader loader;
     bool data_ok = loader.load_all();
-    assert(data_ok && "DataLoader failed to load data/");
+    FF1_ASSERT(data_ok && "DataLoader failed to load data/");
 
     AudioEngine audio;
     RNG rng;
@@ -63,7 +63,7 @@ int main() {
     std::cout << "Running Test: Battle Defeat Tracking into Bestiary..." << std::endl;
     {
         GameSaveData save = create_test_party();
-        assert(save.bestiary_kill_counts[0] == 0 && "Imp count should start at 0");
+        FF1_ASSERT(save.bestiary_kill_counts[0] == 0 && "Imp count should start at 0");
 
         BattleEngine battle(loader, rng, true);
         // Start battle with Formation 0 (Imps)
@@ -79,8 +79,8 @@ int main() {
             }
         }
 
-        assert(battle.is_victory() && "Expected battle victory");
-        assert(save.bestiary_kill_counts[0] > 0 && "Expected Imp bestiary kill count to increment");
+        FF1_ASSERT(battle.is_victory() && "Expected battle victory");
+        FF1_ASSERT(save.bestiary_kill_counts[0] > 0 && "Expected Imp bestiary kill count to increment");
         std::cout << "  -> SUCCESS: Defeated monster recorded into bestiary (Imps killed: " 
                   << save.bestiary_kill_counts[0] << ")." << std::endl;
     }
@@ -89,7 +89,7 @@ int main() {
     std::cout << "Running Test: Compendium Completion Ratio..." << std::endl;
     {
         GameSaveData save = create_test_party();
-        assert(MenuEngine::get_total_discovered_monsters(save) == 0);
+        FF1_ASSERT(MenuEngine::get_total_discovered_monsters(save) == 0);
 
         // Mark 5 specific monsters as defeated
         save.bestiary_kill_counts[0] = 12;  // IMP
@@ -99,9 +99,9 @@ int main() {
         save.bestiary_kill_counts[127] = 1; // CHAOS
 
         uint8_t count = MenuEngine::get_total_discovered_monsters(save);
-        assert(count == 5 && "Expected exactly 5 discovered species");
+        FF1_ASSERT(count == 5 && "Expected exactly 5 discovered species");
         float pct = (count * 100.0f) / 128.0f;
-        assert(pct > 3.9f && pct < 4.0f && "Expected ~3.9% completion");
+        FF1_ASSERT(pct > 3.9f && pct < 4.0f && "Expected ~3.9% completion");
         std::cout << "  -> SUCCESS: Discovery count and percentage accurately computed (5 / 128 = " << pct << "%)." << std::endl;
     }
 
@@ -114,36 +114,36 @@ int main() {
 
         // Open Main Menu
         menu.open_main_menu();
-        assert(menu.get_state() == MenuState::MAIN_MENU);
+        FF1_ASSERT(menu.get_state() == MenuState::MAIN_MENU);
 
         // Select BESTIARY (index 4)
         for (int i = 0; i < 4; ++i) {
             menu.handle_input(InputKey::DOWN, save, map_engine, audio, msg);
         }
-        assert(menu.get_main_cursor() == 4 && "Cursor should be on BESTIARY");
+        FF1_ASSERT(menu.get_main_cursor() == 4 && "Cursor should be on BESTIARY");
         menu.handle_input(InputKey::CONFIRM, save, map_engine, audio, msg);
 
-        assert(menu.get_state() == MenuState::BESTIARY && "Expected state to be BESTIARY");
-        assert(menu.get_bestiary_cursor() == 0 && "Initial bestiary cursor must be 0");
-        assert(menu.get_bestiary_scroll_offset() == 0 && "Initial scroll offset must be 0");
+        FF1_ASSERT(menu.get_state() == MenuState::BESTIARY && "Expected state to be BESTIARY");
+        FF1_ASSERT(menu.get_bestiary_cursor() == 0 && "Initial bestiary cursor must be 0");
+        FF1_ASSERT(menu.get_bestiary_scroll_offset() == 0 && "Initial scroll offset must be 0");
 
         // Step DOWN
         menu.handle_input(InputKey::DOWN, save, map_engine, audio, msg);
-        assert(menu.get_bestiary_cursor() == 1);
+        FF1_ASSERT(menu.get_bestiary_cursor() == 1);
 
         // Fast Scroll RIGHT (+10)
         menu.handle_input(InputKey::RIGHT, save, map_engine, audio, msg);
-        assert(menu.get_bestiary_cursor() == 11);
-        assert(menu.get_bestiary_scroll_offset() >= 2 && "Scroll offset should shift window");
+        FF1_ASSERT(menu.get_bestiary_cursor() == 11);
+        FF1_ASSERT(menu.get_bestiary_scroll_offset() >= 2 && "Scroll offset should shift window");
 
         // Fast Scroll LEFT (-10)
         menu.handle_input(InputKey::LEFT, save, map_engine, audio, msg);
-        assert(menu.get_bestiary_cursor() == 1);
-        assert(menu.get_bestiary_scroll_offset() == 1);
+        FF1_ASSERT(menu.get_bestiary_cursor() == 1);
+        FF1_ASSERT(menu.get_bestiary_scroll_offset() == 1);
 
         // Close Bestiary (CANCEL)
         menu.handle_input(InputKey::CANCEL, save, map_engine, audio, msg);
-        assert(menu.get_state() == MenuState::MAIN_MENU && "Expected return to MAIN_MENU");
+        FF1_ASSERT(menu.get_state() == MenuState::MAIN_MENU && "Expected return to MAIN_MENU");
         std::cout << "  -> SUCCESS: Navigation, fast scroll (+/- 10), and back-navigation verified." << std::endl;
     }
 
@@ -151,16 +151,16 @@ int main() {
     std::cout << "Running Test: 128 Monsters Data & Affinity Decoding..." << std::endl;
     {
         const auto& all_monsters = loader.get_enemies();
-        assert(all_monsters.size() == 128 && "Expected exactly 128 authentic NES monsters");
+        FF1_ASSERT(all_monsters.size() == 128 && "Expected exactly 128 authentic NES monsters");
 
-        // Test Garland (ID 124)
-        const auto& garland = loader.get_enemy(124);
-        assert(garland.name == "GARLAND" || garland.name == "Garland" || garland.name.find("GARLAND") != std::string::npos);
-        assert(garland.hp_max == 106 && "Garland HP must be 106");
+        // Test Garland (ID 105)
+        const auto& garland = loader.get_enemy(105);
+        FF1_ASSERT(garland.name == "GARLAND" || garland.name == "Garland" || garland.name.find("GARLAND") != std::string::npos);
+        FF1_ASSERT(garland.hp_max == 106 && "Garland HP must be 106");
 
         // Test Chaos (ID 127)
         const auto& chaos = loader.get_enemy(127);
-        assert(chaos.hp_max == 2000 && "Chaos HP must be 2000");
+        FF1_ASSERT(chaos.hp_max == 2000 && "Chaos HP must be 2000");
 
         std::cout << "  -> SUCCESS: Monster data integrity and attributes validated across all 128 entries." << std::endl;
     }
@@ -174,16 +174,16 @@ int main() {
         save.bestiary_kill_counts[127] = 1; // CHAOS
 
         bool saved = SaveSystem::save_game("test_phase4_save.sav", save);
-        assert(saved && "Failed to save game with bestiary data");
+        FF1_ASSERT(saved && "Failed to save game with bestiary data");
 
         GameSaveData loaded_save;
         bool loaded = SaveSystem::load_game("test_phase4_save.sav", loaded_save);
-        assert(loaded && "Failed to load game with bestiary data");
+        FF1_ASSERT(loaded && "Failed to load game with bestiary data");
 
-        assert(loaded_save.bestiary_kill_counts[0] == 55 && "Loaded Imp kill count mismatch");
-        assert(loaded_save.bestiary_kill_counts[42] == 7 && "Loaded Ochre kill count mismatch");
-        assert(loaded_save.bestiary_kill_counts[127] == 1 && "Loaded Chaos kill count mismatch");
-        assert(loaded_save.bestiary_kill_counts[1] == 0 && "Untouched monster must remain 0");
+        FF1_ASSERT(loaded_save.bestiary_kill_counts[0] == 55 && "Loaded Imp kill count mismatch");
+        FF1_ASSERT(loaded_save.bestiary_kill_counts[42] == 7 && "Loaded Ochre kill count mismatch");
+        FF1_ASSERT(loaded_save.bestiary_kill_counts[127] == 1 && "Loaded Chaos kill count mismatch");
+        FF1_ASSERT(loaded_save.bestiary_kill_counts[1] == 0 && "Untouched monster must remain 0");
         std::cout << "  -> SUCCESS: Bestiary kill counts serialized and reloaded with 100% integrity." << std::endl;
     }
 

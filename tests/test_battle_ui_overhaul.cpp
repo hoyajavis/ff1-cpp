@@ -1,11 +1,10 @@
-#define SDL_MAIN_HANDLED
 #include "engine/battle_renderer.hpp"
 #include "ui/font.hpp"
 #include "engine/ui_renderer.hpp"
 #include "core/battle_engine.hpp"
 #include "engine/rng.hpp"
 #include "data/data_loader.hpp"
-#include <cassert>
+#include "test_harness.hpp"
 #include <iostream>
 #include <vector>
 
@@ -24,7 +23,7 @@ void test_magic_orb_glyph() {
         if (p == 0xFF58A6FF) active_pixels++;
     }
     // Glyph bitmask: 0x3C, 0x66, 0xDB, 0xDB, 0xFC, 0x7E, 0x3C, 0x00 -> 36 active bits
-    assert(active_pixels == 36 && "Magic Orb glyph must render exactly 36 active pixels");
+    FF1_ASSERT(active_pixels == 36 && "Magic Orb glyph must render exactly 36 active pixels");
     std::cout << "  -> SUCCESS: Magic Orb glyph verified (36 pixels rendered in mana cyan)." << std::endl;
 }
 
@@ -33,7 +32,7 @@ void test_battle_ui_4_3_boundaries_and_colors() {
 
     DataLoader loader;
     bool data_ok = loader.load_all();
-    assert(data_ok);
+    FF1_ASSERT(data_ok);
 
     RNG rng;
     BattleEngine battle(loader, rng, true);
@@ -86,7 +85,7 @@ void test_battle_ui_4_3_boundaries_and_colors() {
     for (int y = 152; y < 236; ++y) {
         for (int x = 249; x < 256; ++x) {
             uint32_t p = surf.get_pixel(x, y);
-            assert(p != 0xFF3FB950 && p != 0xFFE5C07B && p != 0xFFFF6B6B && p != 0xFF58A6FF);
+            FF1_ASSERT(p != 0xFF3FB950 && p != 0xFFE5C07B && p != 0xFFFF6B6B && p != 0xFF58A6FF);
         }
     }
 
@@ -101,7 +100,7 @@ void test_battle_ui_4_3_boundaries_and_colors() {
             }
         }
     }
-    assert(!hero0_has_line2 && "Non-caster Fighter must have a clean blank Line 2");
+    FF1_ASSERT(!hero0_has_line2 && "Non-caster Fighter must have a clean blank Line 2");
 
     // Verify Line 2 on White Mage (Hero 2) HAS magic orb (cyan) and charges
     // Hero 2 by = 152 + 4 + 2 * 19 = 194, Line 2 is y = 203..210
@@ -113,7 +112,7 @@ void test_battle_ui_4_3_boundaries_and_colors() {
             }
         }
     }
-    assert(hero2_has_orb && "White Mage Line 2 must render Magic Orb glyph in mana cyan");
+    FF1_ASSERT(hero2_has_orb && "White Mage Line 2 must render Magic Orb glyph in mana cyan");
 
     std::cout << "  -> SUCCESS: Classic 4:3 mode verified with zero clipping and clean non-caster blanks." << std::endl;
 }
@@ -150,7 +149,7 @@ void test_battle_ui_16_9_widescreen() {
     for (int y = 175; y < 266; ++y) {
         for (int x = 473; x < 480; ++x) {
             uint32_t p = surf.get_pixel(x, y);
-            assert(p != 0xFF3FB950 && p != 0xFF58A6FF);
+            FF1_ASSERT(p != 0xFF3FB950 && p != 0xFF58A6FF);
         }
     }
 

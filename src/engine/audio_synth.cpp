@@ -1052,7 +1052,7 @@ void AudioSynth::generate_samples(
                 }
                 int step = (vehicle_ambient_frame_ >> 3) & 15;
                 int tri_val = (step < 8) ? step : (15 - step);
-                float amb_vol = (static_cast<float>(tri_val) / 7.0f) * (vehicle_ambient_ == VehicleAmbientType::AIRSHIP_PROPELLER ? 0.22f : 0.14f);
+                float amb_vol = (static_cast<float>(tri_val + 1) / 8.0f) * (vehicle_ambient_ == VehicleAmbientType::AIRSHIP_PROPELLER ? 0.22f : 0.14f);
                 ns = ((sfx_noise_.lfsr & 1) ? 1.0f : -1.0f) * amb_vol;
             }
 

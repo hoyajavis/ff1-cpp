@@ -1,6 +1,5 @@
-#define SDL_MAIN_HANDLED
 #include <iostream>
-#include <cassert>
+#include "test_harness.hpp"
 #include <string>
 #include "data/data_loader.hpp"
 #include "data/game_types.hpp"
@@ -25,42 +24,42 @@ void test_us_4_1_spellbook_pool_and_memorization() {
     );
 
     auto& blm = save.party[3]; // Black Mage (index 3)
-    assert(blm.char_class == ClassType::BLACK_MAGE);
+    FF1_ASSERT(blm.char_class == ClassType::BLACK_MAGE);
 
-    // Tier 1 Black Spells: LOCK=0x00, LIT=0x01, FIRE=0x02, SLEP=0x03
+    // Tier 1 Black Spells: FIRE=0x04, SLEP=0x05, LOCK=0x06, LIT=0x07
     // Buy 3 spells for BLM -- should fill active slots
-    int ci0 = SpellInventory::add_copy(save, 0x02); // FIRE
-    int ci1 = SpellInventory::add_copy(save, 0x03); // SLEP
-    int ci2 = SpellInventory::add_copy(save, 0x00); // LOCK
-    assert(ci0 >= 0 && ci1 >= 0 && ci2 >= 0);
+    int ci0 = SpellInventory::add_copy(save, 0x04); // FIRE
+    int ci1 = SpellInventory::add_copy(save, 0x05); // SLEP
+    int ci2 = SpellInventory::add_copy(save, 0x06); // LOCK
+    FF1_ASSERT(ci0 >= 0 && ci1 >= 0 && ci2 >= 0);
     SpellInventory::assign(save, ci0, 3, 0, 0);
     SpellInventory::assign(save, ci1, 3, 0, 1);
     SpellInventory::assign(save, ci2, 3, 0, 2);
 
     // Verify all 3 are in active slots
-    assert(blm.spells[0][0] == 0x02);
-    assert(blm.spells[0][1] == 0x03);
-    assert(blm.spells[0][2] == 0x00);
+    FF1_ASSERT(blm.spells[0][0] == 0x04);
+    FF1_ASSERT(blm.spells[0][1] == 0x05);
+    FF1_ASSERT(blm.spells[0][2] == 0x06);
 
     // Buy a 4th spell (LIT) -- tier full, stays unassigned in pool
-    int ci3 = SpellInventory::add_copy(save, 0x01); // LIT
-    assert(ci3 >= 0);
+    int ci3 = SpellInventory::add_copy(save, 0x07); // LIT
+    FF1_ASSERT(ci3 >= 0);
     // Don't assign yet -- it stays in the pool
-    assert(save.spell_inventory[ci3].equipped_hero == 0xFF);
-    assert(SpellInventory::count_unassigned(save, 0x01) == 1);
+    FF1_ASSERT(save.spell_inventory[ci3].equipped_hero == 0xFF);
+    FF1_ASSERT(SpellInventory::count_unassigned(save, 0x07) == 1);
 
     // Active slots still contain FIRE, SLEP, LOCK
-    assert(blm.spells[0][0] == 0x02);
-    assert(blm.spells[0][1] == 0x03);
-    assert(blm.spells[0][2] == 0x00);
+    FF1_ASSERT(blm.spells[0][0] == 0x04);
+    FF1_ASSERT(blm.spells[0][1] == 0x05);
+    FF1_ASSERT(blm.spells[0][2] == 0x06);
 
     // Swap SLEP (slot 1) with LIT from pool (using SpellInventory::unassign + assign)
     // First unassign SLEP
     SpellInventory::unassign(save, ci1);
-    assert(blm.spells[0][1] == 0xFF);
+    FF1_ASSERT(blm.spells[0][1] == 0xFF);
     // Assign LIT to slot 1
     SpellInventory::assign(save, ci3, 3, 0, 1);
-    assert(blm.spells[0][1] == 0x01); // Now LIT is active!
+    FF1_ASSERT(blm.spells[0][1] == 0x07); // Now LIT is active!
     std::cout << "  -> Active slots after swap: [" << (int)blm.spells[0][0] << ", " << (int)blm.spells[0][1] << ", " << (int)blm.spells[0][2] << "]" << std::endl;
     std::cout << "  -> SUCCESS: Spell Materia inventory and swap verified." << std::endl;
 }
@@ -82,36 +81,36 @@ void test_us_4_2_mana_crystals_and_resource_economy() {
     std::string msg;
     // 1. Use 1st Mana Crystal
     bool used1 = CampingSystem::use_mana_crystal(save, 2, 0, msg);
-    assert(used1);
-    assert(whm.stats.mp[0] == 1);
-    assert(save.consumables.mana_crystals == 1);
+    FF1_ASSERT(used1);
+    FF1_ASSERT(whm.stats.mp[0] == 1);
+    FF1_ASSERT(save.consumables.mana_crystals == 1);
     std::cout << "  -> " << msg << std::endl;
 
     // 2. Use 2nd Mana Crystal
     bool used2 = CampingSystem::use_mana_crystal(save, 2, 0, msg);
-    assert(used2);
-    assert(whm.stats.mp[0] == 2);
-    assert(save.consumables.mana_crystals == 0);
+    FF1_ASSERT(used2);
+    FF1_ASSERT(whm.stats.mp[0] == 2);
+    FF1_ASSERT(save.consumables.mana_crystals == 0);
     std::cout << "  -> " << msg << std::endl;
 
     // 3. Attempt to use when out of crystals
     bool used3 = CampingSystem::use_mana_crystal(save, 2, 0, msg);
-    assert(!used3);
-    assert(whm.stats.mp[0] == 2);
+    FF1_ASSERT(!used3);
+    FF1_ASSERT(whm.stats.mp[0] == 2);
     std::cout << "  -> Empty check: " << msg << std::endl;
 
     // 4. Give crystal, top off to max (3/3), and attempt overflow
     save.consumables.mana_crystals = 2;
     whm.stats.mp[0] = 3;
     bool used_full = CampingSystem::use_mana_crystal(save, 2, 0, msg);
-    assert(!used_full);
-    assert(whm.stats.mp[0] == 3);
-    assert(save.consumables.mana_crystals == 2); // Not consumed
+    FF1_ASSERT(!used_full);
+    FF1_ASSERT(whm.stats.mp[0] == 3);
+    FF1_ASSERT(save.consumables.mana_crystals == 2); // Not consumed
     std::cout << "  -> Full MP check: " << msg << std::endl;
 
     // 5. Attempt to use on Fighter with 0 max MP
     bool used_fighter = CampingSystem::use_mana_crystal(save, 0, 0, msg);
-    assert(!used_fighter);
+    FF1_ASSERT(!used_fighter);
     std::cout << "  -> Non-caster check: " << msg << std::endl;
 
     std::cout << "  -> SUCCESS: Mana Crystals resource balance mechanics verified." << std::endl;

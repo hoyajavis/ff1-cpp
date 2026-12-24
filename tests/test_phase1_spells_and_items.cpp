@@ -1,5 +1,5 @@
 #include <iostream>
-#include <cassert>
+#include "test_harness.hpp"
 #include "data/data_loader.hpp"
 #include "data/map_loader.hpp"
 #include "engine/rng.hpp"
@@ -74,11 +74,11 @@ int main() {
 
     DataLoader loader;
     bool data_ok = loader.load_all();
-    assert(data_ok && "DataLoader failed to load data/");
+    FF1_ASSERT(data_ok && "DataLoader failed to load data/");
 
     MapLoader map_loader;
     bool map_ok = map_loader.load_all_maps(&loader);
-    assert(map_ok && "MapLoader failed to load maps");
+    FF1_ASSERT(map_ok && "MapLoader failed to load maps");
 
     RNG rng;
     AudioEngine audio;
@@ -109,10 +109,10 @@ int main() {
 
         // Cast WARP
         MenuAction act = menu_engine.handle_input(InputKey::CONFIRM, save, map_engine, audio, msg);
-        assert(act == MenuAction::SOUND_CAST && "WARP spell casting failed");
-        assert(save.cur_map == 12 && "WARP did not return to previous floor (12)");
-        assert(save.player_x == 16 && save.player_y == 28 && "WARP did not restore previous coordinates");
-        assert(save.party[1].stats.mp[4] == 3 && "WARP did not deduct 1 Tier 5 MP charge");
+        FF1_ASSERT(act == MenuAction::SOUND_CAST && "WARP spell casting failed");
+        FF1_ASSERT(save.cur_map == 12 && "WARP did not return to previous floor (12)");
+        FF1_ASSERT(save.player_x == 16 && save.player_y == 28 && "WARP did not restore previous coordinates");
+        FF1_ASSERT(save.party[1].stats.mp[4] == 3 && "WARP did not deduct 1 Tier 5 MP charge");
         std::cout << "  -> SUCCESS: WARP returned to Map 12 (ToF 1F) at (16, 28), MP decremented to 3." << std::endl;
     }
 
@@ -144,12 +144,12 @@ int main() {
 
         // Cast EXIT
         MenuAction act = menu_engine.handle_input(InputKey::CONFIRM, save, map_engine, audio, msg);
-        assert(act == MenuAction::SOUND_CAST && "EXIT spell casting failed");
-        assert(save.in_overworld == true && "EXIT did not set in_overworld to true");
-        assert(save.cur_map == 0 && "EXIT did not load Overworld (0)");
-        assert(save.player_x == 112 && save.player_y == 140 && "EXIT did not return to entrance coordinates");
-        assert(save.party[2].stats.mp[5] == 2 && "EXIT did not deduct 1 Tier 6 MP charge");
-        assert(!map_engine.get_teleport_resolver().has_warp_stack() && "EXIT did not clear warp stack");
+        FF1_ASSERT(act == MenuAction::SOUND_CAST && "EXIT spell casting failed");
+        FF1_ASSERT(save.in_overworld == true && "EXIT did not set in_overworld to true");
+        FF1_ASSERT(save.cur_map == 0 && "EXIT did not load Overworld (0)");
+        FF1_ASSERT(save.player_x == 112 && save.player_y == 140 && "EXIT did not return to entrance coordinates");
+        FF1_ASSERT(save.party[2].stats.mp[5] == 2 && "EXIT did not deduct 1 Tier 6 MP charge");
+        FF1_ASSERT(!map_engine.get_teleport_resolver().has_warp_stack() && "EXIT did not clear warp stack");
         std::cout << "  -> SUCCESS: EXIT returned to Overworld at (112, 140), MP decremented to 2, warp stack cleared." << std::endl;
     }
 
@@ -171,9 +171,9 @@ int main() {
 
         for (int i = 0; i < 12; ++i) menu_engine.handle_input(InputKey::DOWN, save, map_engine, audio, msg);
         MenuAction act = menu_engine.handle_input(InputKey::CONFIRM, save, map_engine, audio, msg);
-        assert(act == MenuAction::SOUND_CANCEL && "WARP on Overworld should be rejected");
-        assert(save.party[1].stats.mp[4] == 4 && "MP should not be deducted on invalid WARP");
-        assert(msg == "Cannot WARP here!" && "Expected 'Cannot WARP here!' message");
+        FF1_ASSERT(act == MenuAction::SOUND_CANCEL && "WARP on Overworld should be rejected");
+        FF1_ASSERT(save.party[1].stats.mp[4] == 4 && "MP should not be deducted on invalid WARP");
+        FF1_ASSERT(msg == "Cannot WARP here!" && "Expected 'Cannot WARP here!' message");
         std::cout << "  -> SUCCESS: Out-of-dungeon WARP properly rejected with zero MP loss." << std::endl;
     }
 
@@ -186,29 +186,29 @@ int main() {
 
         // Verify available items for Hero 0
         auto items0 = battle.get_available_battle_items(0, save);
-        assert(items0.size() >= 6 && "Expected at least 2 potions + 4 equipment items");
-        assert(items0[0].name == "HEAL" && items0[0].count_str == "x5");
-        assert(items0[1].name == "PURE" && items0[1].count_str == "x2");
-        assert(items0[2].name == "HEAL STAFF" && items0[2].cast_spell_id == 19);
-        assert(items0[3].name == "DEFENSE" && items0[3].cast_spell_id == 3);
-        assert(items0[4].name == "ZEUS GAUNTLET" && items0[4].cast_spell_id == 22);
-        assert(items0[5].name == "HEAL HELMET" && items0[5].cast_spell_id == 19);
+        FF1_ASSERT(items0.size() >= 6 && "Expected at least 2 potions + 4 equipment items");
+        FF1_ASSERT(items0[0].name == "HEAL" && items0[0].count_str == "x5");
+        FF1_ASSERT(items0[1].name == "PURE" && items0[1].count_str == "x2");
+        FF1_ASSERT(items0[2].name == "HEAL STAFF" && items0[2].cast_spell_id == 19);
+        FF1_ASSERT(items0[3].name == "DEFENSE" && items0[3].cast_spell_id == 3);
+        FF1_ASSERT(items0[4].name == "ZEUS GAUNTLET" && items0[4].cast_spell_id == 22);
+        FF1_ASSERT(items0[5].name == "HEAL HELMET" && items0[5].cast_spell_id == 19);
 
         // 4A: Heal Staff Invocation (HEAL -> Party HP recovery)
         uint16_t prev_hp = save.party[0].stats.hp;
         battle.execute_item_use(0, 100 + 32 /* Heal Staff */, 0, save, &audio);
-        assert(save.party[0].stats.hp > prev_hp && "Heal Staff did not restore HP");
-        assert(save.party[0].weapons[0] == 32 && "Heal Staff must not be consumed");
+        FF1_ASSERT(save.party[0].stats.hp > prev_hp && "Heal Staff did not restore HP");
+        FF1_ASSERT(save.party[0].weapons[0] == 32 && "Heal Staff must not be consumed");
 
         // 4B: Defense Sword Invocation (RUSE -> Caster Evade +80)
         uint8_t prev_evade = save.party[0].stats.evade;
         battle.execute_item_use(0, 100 + 34 /* Defense Sword */, 0, save, &audio);
-        assert(save.party[0].stats.evade == prev_evade + 80 && "Defense Sword did not increase Evade by +80");
-        assert(save.party[0].weapons[1] == 34 && "Defense Sword must not be consumed");
+        FF1_ASSERT(save.party[0].stats.evade == prev_evade + 80 && "Defense Sword did not increase Evade by +80");
+        FF1_ASSERT(save.party[0].weapons[1] == 34 && "Defense Sword must not be consumed");
 
         // 4C: Mage Staff Invocation (FIR2 -> All enemies damage)
         battle.execute_item_use(1, 100 + 33 /* Mage Staff */, 0, save, &audio);
-        assert(save.party[1].stats.mp[4] == 4 && "Item cast must cost 0 MP");
+        FF1_ASSERT(save.party[1].stats.mp[4] == 4 && "Item cast must cost 0 MP");
 
         // 4D: Thor Hammer Invocation (LIT2 -> All enemies damage)
         battle.execute_item_use(3, 100 + 37 /* Thor Hammer */, 0, save, &audio);
@@ -216,13 +216,13 @@ int main() {
         // 4E: White Robe Invocation (INV2 -> Party Evade +40)
         uint8_t prev_evade1 = save.party[1].stats.evade;
         battle.execute_item_use(1, 200 + 34 /* White Shirt */, 0, save, &audio);
-        assert(save.party[1].stats.evade == prev_evade1 + 40 && "White Shirt did not increase party Evade by +40");
+        FF1_ASSERT(save.party[1].stats.evade == prev_evade1 + 40 && "White Shirt did not increase party Evade by +40");
 
         // 4F: Silence Check (Silenced hero cannot invoke magic item)
         save.party[0].status_ailments |= Status::SILENCE;
         uint8_t silenced_evade = save.party[0].stats.evade;
         battle.execute_item_use(0, 100 + 34 /* Defense Sword */, 0, save, &audio);
-        assert(save.party[0].stats.evade == silenced_evade && "Silenced hero must not be able to invoke magic item");
+        FF1_ASSERT(save.party[0].stats.evade == silenced_evade && "Silenced hero must not be able to invoke magic item");
 
         std::cout << "  -> SUCCESS: All equipment magic invocations verified with authentic effects, 0 MP cost, infinite reuse, and silence check." << std::endl;
     }

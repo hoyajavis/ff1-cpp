@@ -1,5 +1,5 @@
 #include <iostream>
-#include <cassert>
+#include "test_harness.hpp"
 #include <vector>
 #include <array>
 #include "engine/qol_settings.hpp"
@@ -21,20 +21,20 @@ void test_bulk_purchasing() {
 
     // Buy 20 Heal Potions (Item 0) @ 60 GP each
     bool bought = ShopEngine::buy_item(0, save, 60, 20);
-    assert(bought);
-    assert(save.gold == 10000 - 1200);
-    assert(save.consumables.heal_potions == 20);
+    FF1_ASSERT(bought);
+    FF1_ASSERT(save.gold == 10000 - 1200);
+    FF1_ASSERT(save.consumables.heal_potions == 20);
 
     // Attempting to buy 85 more (20 + 85 = 105 > 99 max limit) should fail/reject
     bool overflow_buy = ShopEngine::buy_item(0, save, 60, 85);
-    assert(!overflow_buy);
-    assert(save.consumables.heal_potions == 20);
+    FF1_ASSERT(!overflow_buy);
+    FF1_ASSERT(save.consumables.heal_potions == 20);
 
     // Buy remaining 79 to hit exact 99 cap
     bought = ShopEngine::buy_item(0, save, 60, 79);
-    assert(bought);
-    assert(save.consumables.heal_potions == 99);
-    assert(save.gold == 8800 - (79 * 60));
+    FF1_ASSERT(bought);
+    FF1_ASSERT(save.consumables.heal_potions == 99);
+    FF1_ASSERT(save.gold == 8800 - (79 * 60));
 
     std::cout << "  -> SUCCESS: Multi-item purchasing and 99-item inventory limits verified." << std::endl;
 }
@@ -56,12 +56,12 @@ void test_potion_restock_shortcut() {
     std::string msg;
     bool restocked = ShopEngine::restock_all_potions(save, spent, msg);
 
-    assert(restocked);
-    assert(spent == 87215);
-    assert(save.gold == 100000 - 87215);
-    assert(save.consumables.heal_potions == 99);
-    assert(save.consumables.pure_potions == 99);
-    assert(save.consumables.soft_potions == 99);
+    FF1_ASSERT(restocked);
+    FF1_ASSERT(spent == 87215);
+    FF1_ASSERT(save.gold == 100000 - 87215);
+    FF1_ASSERT(save.consumables.heal_potions == 99);
+    FF1_ASSERT(save.consumables.pure_potions == 99);
+    FF1_ASSERT(save.consumables.soft_potions == 99);
 
     std::cout << "  -> " << msg << std::endl;
     std::cout << "  -> SUCCESS: Potion restock accurately calculated and topped off inventory." << std::endl;
@@ -71,15 +71,15 @@ void test_class_compatibility_indicators() {
     std::cout << "Running Test: In-Shop Class Compatibility (FEAT-304)..." << std::endl;
 
     // Weapon 5 = Iron Sword (Fighter, Red Mage, Ninja)
-    assert(DataLoader::can_class_equip_weapon(ClassType::WARRIOR, 5) == true);
-    assert(DataLoader::can_class_equip_weapon(ClassType::KNIGHT, 5) == true);
-    assert(DataLoader::can_class_equip_weapon(ClassType::WHITE_MAGE, 5) == false);
-    assert(DataLoader::can_class_equip_weapon(ClassType::BLACK_MAGE, 5) == false);
+    FF1_ASSERT(DataLoader::can_class_equip_weapon(ClassType::WARRIOR, 5) == true);
+    FF1_ASSERT(DataLoader::can_class_equip_weapon(ClassType::KNIGHT, 5) == true);
+    FF1_ASSERT(DataLoader::can_class_equip_weapon(ClassType::WHITE_MAGE, 5) == false);
+    FF1_ASSERT(DataLoader::can_class_equip_weapon(ClassType::BLACK_MAGE, 5) == false);
 
     // Armor 1 = Wooden Armor (Fighter, Knight, Red Mage, Red Wiz, Ninja)
-    assert(DataLoader::can_class_equip_armor(ClassType::WARRIOR, 1) == true);
-    assert(DataLoader::can_class_equip_armor(ClassType::BLACK_MAGE, 1) == false);
-    assert(DataLoader::can_class_equip_armor(ClassType::WHITE_MAGE, 1) == false);
+    FF1_ASSERT(DataLoader::can_class_equip_armor(ClassType::WARRIOR, 1) == true);
+    FF1_ASSERT(DataLoader::can_class_equip_armor(ClassType::BLACK_MAGE, 1) == false);
+    FF1_ASSERT(DataLoader::can_class_equip_armor(ClassType::WHITE_MAGE, 1) == false);
 
     std::cout << "  -> SUCCESS: Class equipment permissions match authentic NES ROM bitmasks." << std::endl;
 }

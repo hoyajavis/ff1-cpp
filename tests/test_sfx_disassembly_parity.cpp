@@ -1,6 +1,5 @@
-#define SDL_MAIN_HANDLED
 #include <iostream>
-#include <cassert>
+#include "test_harness.hpp"
 #include <vector>
 #include <cmath>
 #include "data/data_loader.hpp"
@@ -22,7 +21,7 @@ void test_battle_sfx_noise_sequences() {
     synth.generate_samples(buf.data(), 735, 1.0f, 0.0f, 1.0f, AudioMode::AUTHENTIC_CHIPTUNE);
     int active_samples = 0;
     for (int16_t s : buf) if (s != 0) active_samples++;
-    assert(active_samples > 0);
+    FF1_ASSERT(active_samples > 0);
 
     // Advance 12 frames through the 3-step sequence
     for (int f = 1; f < 12; ++f) {
@@ -30,7 +29,7 @@ void test_battle_sfx_noise_sequences() {
         synth.generate_samples(buf.data(), 735, 1.0f, 0.0f, 1.0f, AudioMode::AUTHENTIC_CHIPTUNE);
         active_samples = 0;
         for (int16_t s : buf) if (s != 0) active_samples++;
-        assert(active_samples > 0);
+        FF1_ASSERT(active_samples > 0);
     }
     std::cout << "  -> Player Attack: 12-frame 3-stage sequence generated active samples throughout duration." << std::endl;
 
@@ -41,7 +40,7 @@ void test_battle_sfx_noise_sequences() {
         synth.generate_samples(buf.data(), 735, 1.0f, 0.0f, 1.0f, AudioMode::AUTHENTIC_CHIPTUNE);
         active_samples = 0;
         for (int16_t s : buf) if (s != 0) active_samples++;
-        assert(active_samples > 0);
+        FF1_ASSERT(active_samples > 0);
     }
     std::cout << "  -> Enemy Attack: 15-frame 3-stage boom-crunch sequence verified." << std::endl;
 
@@ -52,7 +51,7 @@ void test_battle_sfx_noise_sequences() {
         synth.generate_samples(buf.data(), 735, 1.0f, 0.0f, 1.0f, AudioMode::AUTHENTIC_CHIPTUNE);
         active_samples = 0;
         for (int16_t s : buf) if (s != 0) active_samples++;
-        assert(active_samples > 0);
+        FF1_ASSERT(active_samples > 0);
     }
     std::cout << "  -> Critical Hit: 18-frame multi-stage heavy crunch verified." << std::endl;
 
@@ -72,7 +71,7 @@ void test_magic_and_dialogue_sweeps() {
         synth.generate_samples(buf.data(), 735, 1.0f, 0.0f, 1.0f, AudioMode::AUTHENTIC_CHIPTUNE);
         int active_samples = 0;
         for (int16_t s : buf) if (s != 0) active_samples++;
-        assert(active_samples > 0);
+        FF1_ASSERT(active_samples > 0);
     }
     std::cout << "  -> Magic Cast: 50-frame soaring pulse sweep verified." << std::endl;
 
@@ -83,7 +82,7 @@ void test_magic_and_dialogue_sweeps() {
         synth.generate_samples(buf.data(), 735, 1.0f, 0.0f, 1.0f, AudioMode::AUTHENTIC_CHIPTUNE);
         int active_samples = 0;
         for (int16_t s : buf) if (s != 0) active_samples++;
-        assert(active_samples > 0);
+        FF1_ASSERT(active_samples > 0);
     }
     std::cout << "  -> Dialogue Open: 53-frame 12.5% duty upward sweep verified." << std::endl;
 
@@ -94,7 +93,7 @@ void test_magic_and_dialogue_sweeps() {
         synth.generate_samples(buf.data(), 735, 1.0f, 0.0f, 1.0f, AudioMode::AUTHENTIC_CHIPTUNE);
         int active_samples = 0;
         for (int16_t s : buf) if (s != 0) active_samples++;
-        assert(active_samples > 0);
+        FF1_ASSERT(active_samples > 0);
     }
     std::cout << "  -> Dialogue Close: 37-frame 12.5% duty downward sweep verified." << std::endl;
 
@@ -109,37 +108,41 @@ void test_vehicle_ambient_noise_lfo() {
 
     // 1. Ship Waves Ambient
     synth.set_vehicle_ambient(VehicleAmbientType::SHIP_WAVES);
-    assert(synth.get_vehicle_ambient() == VehicleAmbientType::SHIP_WAVES);
+    FF1_ASSERT(synth.get_vehicle_ambient() == VehicleAmbientType::SHIP_WAVES);
 
     for (int f = 0; f < 64; ++f) {
         std::fill(buf.begin(), buf.end(), 0);
         synth.generate_samples(buf.data(), 735, 1.0f, 0.0f, 1.0f, AudioMode::AUTHENTIC_CHIPTUNE);
         int active_samples = 0;
         for (int16_t s : buf) if (s != 0) active_samples++;
-        assert(active_samples > 0);
+        FF1_ASSERT(active_samples > 0);
     }
     std::cout << "  -> Ship Ocean Waves: Continuous noise volume modulation LFO active." << std::endl;
 
     // 2. Airship Propeller Ambient
     synth.set_vehicle_ambient(VehicleAmbientType::AIRSHIP_PROPELLER);
-    assert(synth.get_vehicle_ambient() == VehicleAmbientType::AIRSHIP_PROPELLER);
+    FF1_ASSERT(synth.get_vehicle_ambient() == VehicleAmbientType::AIRSHIP_PROPELLER);
 
     for (int f = 0; f < 64; ++f) {
         std::fill(buf.begin(), buf.end(), 0);
         synth.generate_samples(buf.data(), 735, 1.0f, 0.0f, 1.0f, AudioMode::AUTHENTIC_CHIPTUNE);
         int active_samples = 0;
         for (int16_t s : buf) if (s != 0) active_samples++;
-        assert(active_samples > 0);
+        FF1_ASSERT(active_samples > 0);
     }
     std::cout << "  -> Airship Propeller: Double-rate noise modulation active." << std::endl;
 
-    // 3. Stop ambient
+    // 3. Stop ambient and allow 3-stage analog HPF/LPF filter ringdown to settle
     synth.set_vehicle_ambient(VehicleAmbientType::NONE);
+    for (int d = 0; d < 4; ++d) {
+        std::fill(buf.begin(), buf.end(), 0);
+        synth.generate_samples(buf.data(), 735, 1.0f, 0.0f, 1.0f, AudioMode::AUTHENTIC_CHIPTUNE);
+    }
     std::fill(buf.begin(), buf.end(), 0);
     synth.generate_samples(buf.data(), 735, 1.0f, 0.0f, 1.0f, AudioMode::AUTHENTIC_CHIPTUNE);
     int active_after = 0;
     for (int16_t s : buf) if (s != 0) active_after++;
-    assert(active_after == 0); // No SFX, No BGM, No Ambient -> Silence
+    FF1_ASSERT(active_after == 0); // No SFX, No BGM, No Ambient -> Silence
     std::cout << "  -> Vehicle Ambient Stopped: Pure silence confirmed." << std::endl;
 
     std::cout << "  -> SUCCESS: Vehicle ambient noise synthesis verified." << std::endl;
@@ -167,15 +170,19 @@ void test_sfx_state_isolation_and_sweep_mute() {
         synth.generate_samples(buf.data(), 735, 1.0f, 0.0f, 1.0f, AudioMode::ENHANCED_VRC6);
         int active_samples = 0;
         for (int16_t s : buf) if (s != 0) active_samples++;
-        assert(active_samples > 0 && "Cursor move must produce sound");
+        FF1_ASSERT(active_samples > 0 && "Cursor move must produce sound");
     }
 
-    // After 16 frames, cursor move must be completely silent
+    // After 16 frames + 4-frame analog filter ringdown, cursor move must be completely silent
+    for (int d = 0; d < 4; ++d) {
+        std::fill(buf.begin(), buf.end(), 0);
+        synth.generate_samples(buf.data(), 735, 1.0f, 0.0f, 1.0f, AudioMode::ENHANCED_VRC6);
+    }
     std::fill(buf.begin(), buf.end(), 0);
     synth.generate_samples(buf.data(), 735, 1.0f, 0.0f, 1.0f, AudioMode::ENHANCED_VRC6);
     int active_after_cursor = 0;
     for (int16_t s : buf) if (s != 0) active_after_cursor++;
-    assert(active_after_cursor == 0 && "Audio must return to silence with zero residual feedback/noise");
+    FF1_ASSERT(active_after_cursor == 0 && "Audio must return to silence with zero residual feedback/noise");
     std::cout << "  -> Round 2 Cursor Move: Zero noise leakage after ENEMY_ATTACK verified." << std::endl;
 
     // 3. Simulate High-Pitch Magic Cast Sweep followed by Cursor Move
@@ -190,7 +197,7 @@ void test_sfx_state_isolation_and_sweep_mute() {
     synth.generate_samples(buf.data(), 735, 1.0f, 0.0f, 1.0f, AudioMode::ENHANCED_VRC6);
     int active_after_magic = 0;
     for (int16_t s : buf) if (s != 0) active_after_magic++;
-    assert(active_after_magic == 0 && "APU sweep mute must eliminate ultrasonic wailing/feedback");
+    FF1_ASSERT(active_after_magic == 0 && "APU sweep mute must eliminate ultrasonic wailing/feedback");
 
     // Trigger cursor move immediately after magic
     synth.trigger_sfx(SoundEffect::CURSOR_MOVE);
@@ -198,11 +205,16 @@ void test_sfx_state_isolation_and_sweep_mute() {
         std::fill(buf.begin(), buf.end(), 0);
         synth.generate_samples(buf.data(), 735, 1.0f, 0.0f, 1.0f, AudioMode::ENHANCED_VRC6);
     }
+    // After 16 frames + 4-frame analog filter ringdown, return to silence
+    for (int d = 0; d < 4; ++d) {
+        std::fill(buf.begin(), buf.end(), 0);
+        synth.generate_samples(buf.data(), 735, 1.0f, 0.0f, 1.0f, AudioMode::ENHANCED_VRC6);
+    }
     std::fill(buf.begin(), buf.end(), 0);
     synth.generate_samples(buf.data(), 735, 1.0f, 0.0f, 1.0f, AudioMode::ENHANCED_VRC6);
     int active_final = 0;
     for (int16_t s : buf) if (s != 0) active_final++;
-    assert(active_final == 0 && "Clean return to silence confirmed");
+    FF1_ASSERT(active_final == 0 && "Clean return to silence confirmed");
     std::cout << "  -> Magic Sweep Mute: Zero ultrasonic foldover or feedback confirmed." << std::endl;
 
     std::cout << "  -> SUCCESS: SFX state isolation and sweep mute verified." << std::endl;

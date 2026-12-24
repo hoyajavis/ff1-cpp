@@ -1,5 +1,4 @@
-#undef NDEBUG
-#include <cassert>
+#include "test_harness.hpp"
 #include <cstdio>
 #include <iostream>
 #include <vector>
@@ -24,10 +23,10 @@ void test_minimap_binary_assets(const DataLoader& loader) {
     const auto& nt = loader.get_minimap_nt();
     const auto& sprite_chr = loader.get_minimap_sprite_chr();
 
-    assert(title_chr.size() == 640 && "minimap_title.chr must be 640 bytes (40 tiles)");
-    assert(decor_chr.size() == 768 && "minimap_decor.chr must be 768 bytes (48 tiles)");
-    assert(nt.size() == 1024 && "minimap_nt.nam must be 1024 bytes (32x30 nametable + attr)");
-    assert(sprite_chr.size() == 32 && "minimap_sprite.chr must be 32 bytes (2 tiles)");
+    FF1_ASSERT(title_chr.size() == 640 && "minimap_title.chr must be 640 bytes (40 tiles)");
+    FF1_ASSERT(decor_chr.size() == 768 && "minimap_decor.chr must be 768 bytes (48 tiles)");
+    FF1_ASSERT(nt.size() == 1024 && "minimap_nt.nam must be 1024 bytes (32x30 nametable + attr)");
+    FF1_ASSERT(sprite_chr.size() == 32 && "minimap_sprite.chr must be 32 bytes (2 tiles)");
 
     std::cout << "  -> Title CHR: " << title_chr.size() << " B (40 tiles)" << std::endl;
     std::cout << "  -> Decor CHR: " << decor_chr.size() << " B (48 tiles)" << std::endl;
@@ -56,8 +55,8 @@ void test_cartography_screen_rendering(const DataLoader& loader) {
     MenuRenderer::draw_world_map_screen(surface, 0, loader, save);
 
     // 1. Verify canvas background is authentic NES royal ocean blue (0xFF001888)
-    assert(buffer[0] == 0xFF001888 && "Top-left outer corner must be royal blue");
-    assert(buffer[255] == 0xFF001888 && "Top-right outer corner must be royal blue");
+    FF1_ASSERT(buffer[0] == 0xFF001888 && "Top-left outer corner must be royal blue");
+    FF1_ASSERT(buffer[255] == 0xFF001888 && "Top-right outer corner must be royal blue");
 
     // 2. Verify Dragon Medallions drew in the corners
     int decor_pixels = 0;
@@ -69,7 +68,7 @@ void test_cartography_screen_rendering(const DataLoader& loader) {
             }
         }
     }
-    assert(decor_pixels > 100 && "Top-left dragon crest medallion must render with non-zero pixels");
+    FF1_ASSERT(decor_pixels > 100 && "Top-left dragon crest medallion must render with non-zero pixels");
 
     // 3. Verify Title Banner drew at X: 80..176, Y: 6..38
     int title_pixels = 0;
@@ -81,24 +80,24 @@ void test_cartography_screen_rendering(const DataLoader& loader) {
             }
         }
     }
-    assert(title_pixels > 50 && "Gothic Title Banner must render in gold across top center");
+    FF1_ASSERT(title_pixels > 50 && "Gothic Title Banner must render in gold across top center");
 
     // 4. Verify 128x128 map frame border at X: 64..191, Y: 40..167
-    assert(buffer[(40 - 2) * 256 + 64] == 0xFFF8D878 && "Map frame border top line must be gold");
+    FF1_ASSERT(buffer[(40 - 2) * 256 + 64] == 0xFFF8D878 && "Map frame border top line must be gold");
 
     // 5. Verify blinking player crosshair at (64 + 142/2, 40 + 88/2) = (135, 84)
     int px = 64 + (142 / 2);
     int py = 40 + (88 / 2);
-    assert(buffer[py * 256 + px] == 0xFFFF3030 && "Player crosshair core must be red");
+    FF1_ASSERT(buffer[py * 256 + px] == 0xFFFF3030 && "Player crosshair core must be red");
 
     // 6. Verify vehicle markers
     int sx = 64 + (150 / 2);
     int sy = 40 + (90 / 2);
-    assert(buffer[sy * 256 + sx] == 0xFFFFFFFF && "Ship marker center must be white");
+    FF1_ASSERT(buffer[sy * 256 + sx] == 0xFFFFFFFF && "Ship marker center must be white");
 
     int ax = 64 + (100 / 2);
     int ay = 40 + (60 / 2);
-    assert(buffer[ay * 256 + ax] == 0xFFFFFFFF && "Airship marker center must be white");
+    FF1_ASSERT(buffer[ay * 256 + ax] == 0xFFFFFFFF && "Airship marker center must be white");
 
     std::cout << "  PASS!" << std::endl;
 }
@@ -123,7 +122,7 @@ void test_title_screen_banner_synergy(const DataLoader& loader) {
             }
         }
     }
-    assert(title_gold > 50 && "Title screen must render gothic FINAL FANTASY banner at top");
+    FF1_ASSERT(title_gold > 50 && "Title screen must render gothic FINAL FANTASY banner at top");
 
     std::cout << "  PASS!" << std::endl;
 }
@@ -132,24 +131,24 @@ void test_dual_mode_hotkeys_and_overlay(const DataLoader& loader) {
     std::cout << "[Test 4] Verifying dual-mode hotkeys and QoL toggles..." << std::endl;
 
     QoLSettings qol;
-    assert(qol.minimap_overlay_enabled == true && "Default QoL must have minimap overlay enabled");
+    FF1_ASSERT(qol.minimap_overlay_enabled == true && "Default QoL must have minimap overlay enabled");
 
     // Toggle HUD overlay
     qol.minimap_overlay_enabled = false;
-    assert(qol.minimap_overlay_enabled == false);
+    FF1_ASSERT(qol.minimap_overlay_enabled == false);
     qol.minimap_overlay_enabled = true;
-    assert(qol.minimap_overlay_enabled == true);
+    FF1_ASSERT(qol.minimap_overlay_enabled == true);
 
     MenuEngine menu(loader);
-    assert(menu.get_state() == MenuState::CLOSED);
+    FF1_ASSERT(menu.get_state() == MenuState::CLOSED);
 
     // Open world map
     menu.open_world_map();
-    assert(menu.get_state() == MenuState::WORLD_MAP_SCREEN);
+    FF1_ASSERT(menu.get_state() == MenuState::WORLD_MAP_SCREEN);
 
     // Close world map
     menu.close_menu();
-    assert(menu.get_state() == MenuState::CLOSED);
+    FF1_ASSERT(menu.get_state() == MenuState::CLOSED);
 
     std::cout << "  PASS!" << std::endl;
 }
@@ -159,7 +158,7 @@ int main() {
 
     DataLoader loader("");
     bool ok = loader.load_all();
-    assert(ok && "DataLoader::load_all must succeed");
+    FF1_ASSERT(ok && "DataLoader::load_all must succeed");
 
     test_minimap_binary_assets(loader);
     test_cartography_screen_rendering(loader);

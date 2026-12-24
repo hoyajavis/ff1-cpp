@@ -1,5 +1,5 @@
 #include <iostream>
-#include <cassert>
+#include "test_harness.hpp"
 #include <vector>
 #include <array>
 #include "engine/qol_settings.hpp"
@@ -16,31 +16,31 @@ void test_preset_application() {
     QoLSettings qol;
 
     // 1. Default preset is MODERN_ENHANCED
-    assert(qol.active_preset == GameplayPreset::MODERN_ENHANCED);
-    assert(qol.fix_nes_spell_bugs == true);
-    assert(qol.retarget_mode == RetargetMode::SMART_RETARGET);
-    assert(qol.bulk_shop_purchase == true);
-    assert(qol.enable_dash_sprint == true);
+    FF1_ASSERT(qol.active_preset == GameplayPreset::MODERN_ENHANCED);
+    FF1_ASSERT(qol.fix_nes_spell_bugs == true);
+    FF1_ASSERT(qol.retarget_mode == RetargetMode::SMART_RETARGET);
+    FF1_ASSERT(qol.bulk_shop_purchase == true);
+    FF1_ASSERT(qol.enable_dash_sprint == true);
 
     // 2. Switch to PURIST_1987
     qol.apply_preset(GameplayPreset::PURIST_1987);
-    assert(qol.active_preset == GameplayPreset::PURIST_1987);
-    assert(qol.fix_nes_spell_bugs == false);
-    assert(qol.retarget_mode == RetargetMode::AUTHENTIC_NES);
-    assert(qol.bulk_shop_purchase == false);
-    assert(qol.enable_dash_sprint == false);
-    assert(qol.turbo_fast_forward == false);
+    FF1_ASSERT(qol.active_preset == GameplayPreset::PURIST_1987);
+    FF1_ASSERT(qol.fix_nes_spell_bugs == false);
+    FF1_ASSERT(qol.retarget_mode == RetargetMode::AUTHENTIC_NES);
+    FF1_ASSERT(qol.bulk_shop_purchase == false);
+    FF1_ASSERT(qol.enable_dash_sprint == false);
+    FF1_ASSERT(qol.turbo_fast_forward == false);
 
     // 3. Switch to FAST_FORWARD
     qol.apply_preset(GameplayPreset::FAST_FORWARD);
-    assert(qol.active_preset == GameplayPreset::FAST_FORWARD);
-    assert(qol.turbo_fast_forward == true);
-    assert(qol.auto_battle_repeat_turn == true);
+    FF1_ASSERT(qol.active_preset == GameplayPreset::FAST_FORWARD);
+    FF1_ASSERT(qol.turbo_fast_forward == true);
+    FF1_ASSERT(qol.auto_battle_repeat_turn == true);
 
     // 4. Reset to MODERN_ENHANCED
     qol.apply_preset(GameplayPreset::MODERN_ENHANCED);
-    assert(qol.active_preset == GameplayPreset::MODERN_ENHANCED);
-    assert(qol.fix_nes_spell_bugs == true);
+    FF1_ASSERT(qol.active_preset == GameplayPreset::MODERN_ENHANCED);
+    FF1_ASSERT(qol.fix_nes_spell_bugs == true);
 
     std::cout << "  -> SUCCESS: All preset transitions verified." << std::endl;
 }
@@ -53,13 +53,13 @@ void test_save_format_invariance() {
 
     SaveSystem save_sys;
     bool saved = save_sys.save_game("test_qol_save.sav", save);
-    assert(saved);
+    FF1_ASSERT(saved);
 
     GameSaveData loaded_save;
     bool loaded = save_sys.load_game("test_qol_save.sav", loaded_save);
-    assert(loaded);
-    assert(loaded_save.party[0].name == "WAR1");
-    assert(loaded_save.party[0].stats.hp == save.party[0].stats.hp);
+    FF1_ASSERT(loaded);
+    FF1_ASSERT(loaded_save.party[0].name == "WAR1");
+    FF1_ASSERT(loaded_save.party[0].stats.hp == save.party[0].stats.hp);
 
     std::cout << "  -> SUCCESS: Save data serialized & verified." << std::endl;
 }
@@ -99,7 +99,7 @@ void test_spell_bug_fixes() {
             BattleAction{ActionType::ATTACK, 3, true, 0, 0}
         };
         battle.process_turn(actions, save);
-        assert(save.party[0].stats.damage == initial_war_dmg + 14);
+        FF1_ASSERT(save.party[0].stats.damage == initial_war_dmg + 14);
         std::cout << "  -> TMPR (Fixed): Damage increased from " << (int)initial_war_dmg << " to " << (int)save.party[0].stats.damage << " (+14)" << std::endl;
     }
 
@@ -119,7 +119,7 @@ void test_spell_bug_fixes() {
             BattleAction{ActionType::ATTACK, 3, true, 0, 0}
         };
         battle.process_turn(actions, save);
-        assert(save.party[0].stats.damage == current_war_dmg); // No change under authentic bug
+        FF1_ASSERT(save.party[0].stats.damage == current_war_dmg); // No change under authentic bug
         std::cout << "  -> TMPR (Purist NES Bug): Damage unchanged at " << (int)save.party[0].stats.damage << std::endl;
     }
 
@@ -140,8 +140,8 @@ void test_spell_bug_fixes() {
             BattleAction{ActionType::ATTACK, 3, true, 0, 0}
         };
         battle.process_turn(actions, save);
-        assert(save.party[1].stats.damage == initial_blm_dmg + 16);
-        assert(save.party[1].stats.hit_rate == initial_blm_hit + 40);
+        FF1_ASSERT(save.party[1].stats.damage == initial_blm_dmg + 16);
+        FF1_ASSERT(save.party[1].stats.hit_rate == initial_blm_hit + 40);
         std::cout << "  -> SABR (Fixed): BLM Damage +16 (" << (int)save.party[1].stats.damage << "), Hit +40 (" << (int)save.party[1].stats.hit_rate << ")" << std::endl;
     }
 
@@ -162,7 +162,7 @@ void test_spell_bug_fixes() {
         };
         battle_fixed.process_turn(actions, save);
         uint8_t expected_evade = (initial_monster_evade > 20) ? (initial_monster_evade - 20) : 0;
-        assert(battle_fixed.get_monsters()[0].evade == expected_evade);
+        FF1_ASSERT(battle_fixed.get_monsters()[0].evade == expected_evade);
         std::cout << "  -> LOCK (Fixed): Monster Evade reduced to " << (int)battle_fixed.get_monsters()[0].evade << std::endl;
     }
 

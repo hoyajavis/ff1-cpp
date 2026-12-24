@@ -1,6 +1,5 @@
-#define SDL_MAIN_HANDLED
 #include <iostream>
-#include <cassert>
+#include "test_harness.hpp"
 #include <vector>
 #include <array>
 #include "engine/qol_settings.hpp"
@@ -21,15 +20,15 @@ void test_us1_1_widescreen_render_pipeline() {
 
     // 1. Framebuffer and Geometry
     Renderer renderer_ws(480, 270);
-    assert(renderer_ws.get_width() == 480);
-    assert(renderer_ws.get_height() == 270);
-    assert(renderer_ws.get_canvas_offset_x() == 112); // (480 - 256) / 2
-    assert(renderer_ws.get_canvas_offset_y() == 15);  // (270 - 240) / 2
+    FF1_ASSERT(renderer_ws.get_width() == 480);
+    FF1_ASSERT(renderer_ws.get_height() == 270);
+    FF1_ASSERT(renderer_ws.get_canvas_offset_x() == 112); // (480 - 256) / 2
+    FF1_ASSERT(renderer_ws.get_canvas_offset_y() == 15);  // (270 - 240) / 2
 
     System sys(480, 270, 3);
-    assert(sys.get_width() == 480);
-    assert(sys.get_height() == 270);
-    assert(sys.get_scale() == 3);
+    FF1_ASSERT(sys.get_width() == 480);
+    FF1_ASSERT(sys.get_height() == 270);
+    FF1_ASSERT(sys.get_scale() == 3);
 
     // 2. Map Rendering in 480x270 (30x17 tiles)
     DataLoader loader;
@@ -45,8 +44,8 @@ void test_us1_1_widescreen_render_pipeline() {
 
     const uint32_t* buf = renderer_ws.get_buffer();
     // Check that edges across all 480px width contain rendered pixels
-    assert(buf[135 * 480 + 10] != 0x00000000 || buf[135 * 480 + 240] != 0x00000000);
-    assert(buf[135 * 480 + 470] != 0x00000000 || buf[135 * 480 + 240] != 0x00000000);
+    FF1_ASSERT(buf[135 * 480 + 10] != 0x00000000 || buf[135 * 480 + 240] != 0x00000000);
+    FF1_ASSERT(buf[135 * 480 + 470] != 0x00000000 || buf[135 * 480 + 240] != 0x00000000);
 
     // 3. Top-Right Minimap Overlay
     AutoMap automap;
@@ -59,7 +58,7 @@ void test_us1_1_widescreen_render_pipeline() {
 
     // Check overlay pixels at top-right (X=404..474, Y=8..78)
     uint32_t overlay_px = buf[10 * 480 + 410];
-    assert(overlay_px != 0x00000000);
+    FF1_ASSERT(overlay_px != 0x00000000);
 
     std::cout << "  -> SUCCESS: Native 480x270 framebuffer, 30x17 tilemap, and HUD overlay verified." << std::endl;
 }
@@ -81,7 +80,7 @@ void test_us1_2_crt_shader_pipeline() {
     uint8_t even_r = (even_pixel >> 16) & 0xFF;
     uint8_t odd_r = (odd_pixel >> 16) & 0xFF;
 
-    assert(even_r > odd_r); // Odd scanline row is dimmed for authentic CRT feel
+    FF1_ASSERT(even_r > odd_r); // Odd scanline row is dimmed for authentic CRT feel
     std::cout << "  -> Scanline brightness: Even row=" << (int)even_r << " | Odd row=" << (int)odd_r << std::endl;
 
     // 2. Soft Bloom Check: Isolated bright pixel bleeds into adjacent pixels
@@ -92,7 +91,7 @@ void test_us1_2_crt_shader_pipeline() {
     System::apply_crt_post_process(dark_src.data(), bloom_dst.data(), w, h);
     uint32_t adjacent_pixel = bloom_dst[50 * w + 51];
     uint8_t adj_r = (adjacent_pixel >> 16) & 0xFF;
-    assert(adj_r > 0); // Bloom diffused into neighboring pixel
+    FF1_ASSERT(adj_r > 0); // Bloom diffused into neighboring pixel
     std::cout << "  -> Phosphor bloom diffusion: Center=255 | Neighbor=" << (int)adj_r << std::endl;
 
     std::cout << "  -> SUCCESS: Scanline modulation and phosphor bloom post-processing verified." << std::endl;
@@ -103,28 +102,28 @@ void test_us1_3_dual_audio_engine() {
 
     AudioEngine audio;
     bool init_ok = audio.init();
-    assert(init_ok);
+    FF1_ASSERT(init_ok);
 
     // Initial default: Enhanced VRC6
-    assert(audio.get_audio_mode() == AudioMode::ENHANCED_VRC6);
+    FF1_ASSERT(audio.get_audio_mode() == AudioMode::ENHANCED_VRC6);
 
     // Start playing Overworld BGM
     audio.play_music(MusicTrack::OVERWORLD);
-    assert(audio.get_current_track() == MusicTrack::OVERWORLD);
+    FF1_ASSERT(audio.get_current_track() == MusicTrack::OVERWORLD);
 
     // Switch to Authentic 2A03 Chiptune on the fly
     audio.set_audio_mode(AudioMode::AUTHENTIC_CHIPTUNE);
-    assert(audio.get_audio_mode() == AudioMode::AUTHENTIC_CHIPTUNE);
-    assert(audio.get_current_track() == MusicTrack::OVERWORLD); // Track persists seamlessly!
+    FF1_ASSERT(audio.get_audio_mode() == AudioMode::AUTHENTIC_CHIPTUNE);
+    FF1_ASSERT(audio.get_current_track() == MusicTrack::OVERWORLD); // Track persists seamlessly!
 
     // Switch back to Enhanced VRC6
     audio.set_audio_mode(AudioMode::ENHANCED_VRC6);
-    assert(audio.get_audio_mode() == AudioMode::ENHANCED_VRC6);
-    assert(audio.get_current_track() == MusicTrack::OVERWORLD);
+    FF1_ASSERT(audio.get_audio_mode() == AudioMode::ENHANCED_VRC6);
+    FF1_ASSERT(audio.get_current_track() == MusicTrack::OVERWORLD);
 
     // Play SFX without stopping BGM
     audio.play_sfx(SoundEffect::SPELL_CAST);
-    assert(audio.get_current_track() == MusicTrack::OVERWORLD);
+    FF1_ASSERT(audio.get_current_track() == MusicTrack::OVERWORLD);
 
     std::cout << "  -> SUCCESS: Dual audio modes, on-the-fly switching, and track persistence verified." << std::endl;
 }

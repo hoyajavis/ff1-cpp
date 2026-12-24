@@ -1,6 +1,5 @@
-#define SDL_MAIN_HANDLED
 #include <iostream>
-#include <cassert>
+#include "test_harness.hpp"
 #include <vector>
 #include <array>
 #include "engine/qol_settings.hpp"
@@ -19,19 +18,19 @@ void test_widescreen_canvas_geometry() {
     std::cout << "Running Test: 426x240 Native Widescreen Canvas (FEAT-501)..." << std::endl;
 
     Renderer renderer_ws(426, 240);
-    assert(renderer_ws.get_width() == 426);
-    assert(renderer_ws.get_height() == 240);
-    assert(renderer_ws.get_canvas_offset_x() == 85);
+    FF1_ASSERT(renderer_ws.get_width() == 426);
+    FF1_ASSERT(renderer_ws.get_height() == 240);
+    FF1_ASSERT(renderer_ws.get_canvas_offset_x() == 85);
 
     Renderer renderer_43(256, 240);
-    assert(renderer_43.get_width() == 256);
-    assert(renderer_43.get_height() == 240);
-    assert(renderer_43.get_canvas_offset_x() == 0);
+    FF1_ASSERT(renderer_43.get_width() == 256);
+    FF1_ASSERT(renderer_43.get_height() == 240);
+    FF1_ASSERT(renderer_43.get_canvas_offset_x() == 0);
 
     System sys(426, 240, 3);
-    assert(sys.get_width() == 426);
-    assert(sys.get_height() == 240);
-    assert(sys.get_scale() == 3);
+    FF1_ASSERT(sys.get_width() == 426);
+    FF1_ASSERT(sys.get_height() == 240);
+    FF1_ASSERT(sys.get_scale() == 3);
 
     std::cout << "  -> SUCCESS: 426x240 canvas allocation and X=85 central playfield offset verified." << std::endl;
 }
@@ -42,27 +41,27 @@ void test_automap_bitset() {
     AutoMap automap;
 
     // Check initially unvisited
-    assert(!automap.is_visited(12, 10, 10));
-    assert(!automap.is_visited(12, 11, 10));
+    FF1_ASSERT(!automap.is_visited(12, 10, 10));
+    FF1_ASSERT(!automap.is_visited(12, 11, 10));
 
     // Player visits Map 12 at (10, 10)
     automap.mark_visited(12, 10, 10);
 
     // Center and surrounding 3x3 tiles should be marked visited
-    assert(automap.is_visited(12, 10, 10));
-    assert(automap.is_visited(12, 9, 9));
-    assert(automap.is_visited(12, 11, 11));
-    assert(automap.is_visited(12, 12, 12));
+    FF1_ASSERT(automap.is_visited(12, 10, 10));
+    FF1_ASSERT(automap.is_visited(12, 9, 9));
+    FF1_ASSERT(automap.is_visited(12, 11, 11));
+    FF1_ASSERT(automap.is_visited(12, 12, 12));
 
     // Far away tile on Map 12 should still be unvisited
-    assert(!automap.is_visited(12, 30, 30));
+    FF1_ASSERT(!automap.is_visited(12, 30, 30));
 
     // Same coordinates on another map (Map 13) should be unvisited
-    assert(!automap.is_visited(13, 10, 10));
+    FF1_ASSERT(!automap.is_visited(13, 10, 10));
 
     // Test map reset
     automap.reset_map(12);
-    assert(!automap.is_visited(12, 10, 10));
+    FF1_ASSERT(!automap.is_visited(12, 10, 10));
 
     std::cout << "  -> SUCCESS: AutoMap 64x64 bitset tracking and exploration radius verified." << std::endl;
 }
@@ -98,11 +97,11 @@ void test_side_rail_rendering() {
 
     // Check that Left Sidebar (X=20, Y=20) is rendered with non-zero color
     uint32_t left_px = buf[20 * 426 + 20];
-    assert(left_px != 0x00000000);
+    FF1_ASSERT(left_px != 0x00000000);
 
     // Check that Right Sidebar (X=360, Y=20) is rendered with non-zero color
     uint32_t right_px = buf[20 * 426 + 360];
-    assert(right_px != 0x00000000);
+    FF1_ASSERT(right_px != 0x00000000);
 
     std::cout << "  -> SUCCESS: Left ambient vitals HUD and right mini-map sidebars rendered cleanly." << std::endl;
 }

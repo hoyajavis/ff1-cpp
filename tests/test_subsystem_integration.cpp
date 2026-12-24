@@ -1,5 +1,5 @@
 #include <iostream>
-#include <cassert>
+#include "test_harness.hpp"
 #include <vector>
 #include <string>
 #include "data/data_loader.hpp"
@@ -85,35 +85,35 @@ static void test_shop_direct_equip(const DataLoader& loader) {
     ShopEngine shop;
     std::string msg;
 
-    // Coneria Weapon Shop (shop_id = 0)
-    shop.open_shop(0, loader, save);
-    assert(shop.get_shop_mode() == ShopMode::MAIN_MENU);
+    // Coneria Weapon Shop (shop_id = 1)
+    shop.open_shop(1, loader, save);
+    FF1_ASSERT(shop.get_shop_mode() == ShopMode::BUY_SELL_EXIT);
 
     // 1. Select BUY -> BUY_SELECT_ITEM
     shop.handle_shop_input(InputKey::CONFIRM, save, loader, audio, msg);
-    assert(shop.get_shop_mode() == ShopMode::BUY_SELECT_ITEM);
+    FF1_ASSERT(shop.get_shop_mode() == ShopMode::BUY_SELECT_ITEM);
 
     // 2. Select first weapon (Rapier / Dagger in slot 0)
     shop.handle_shop_input(InputKey::CONFIRM, save, loader, audio, msg);
-    assert(shop.get_shop_mode() == ShopMode::BUY_CHOOSE_HERO);
+    FF1_ASSERT(shop.get_shop_mode() == ShopMode::BUY_CHOOSE_HERO);
 
     // 3. Choose Hero 0 (Fighter)
     shop.handle_shop_input(InputKey::CONFIRM, save, loader, audio, msg);
-    assert(shop.get_shop_mode() == ShopMode::BUY_CONFIRM);
+    FF1_ASSERT(shop.get_shop_mode() == ShopMode::BUY_CONFIRM);
 
     // 4. Confirm purchase (YES) -> Triggers BUY_DIRECT_EQUIP_CONFIRM
     shop.handle_shop_input(InputKey::CONFIRM, save, loader, audio, msg);
-    assert(shop.get_shop_mode() == ShopMode::BUY_DIRECT_EQUIP_CONFIRM && "Expected BUY_DIRECT_EQUIP_CONFIRM mode");
+    FF1_ASSERT(shop.get_shop_mode() == ShopMode::BUY_DIRECT_EQUIP_CONFIRM && "Expected BUY_DIRECT_EQUIP_CONFIRM mode");
 
     // 5. Confirm Direct Equip (YES is default sub-cursor 0)
     shop.handle_shop_input(InputKey::CONFIRM, save, loader, audio, msg);
-    assert(shop.get_shop_mode() == ShopMode::BUY_SELECT_ITEM && "Expected return to BUY_SELECT_ITEM after direct equip");
+    FF1_ASSERT(shop.get_shop_mode() == ShopMode::BUY_SELECT_ITEM && "Expected return to BUY_SELECT_ITEM after direct equip");
 
     // Verify hero 0 has newly purchased weapon equipped in weapon slot 1
     EquipmentManager::recalculate_hero_stats(save.party[0], loader);
-    assert(save.party[0].weapons[1] != 0xFF && "Purchased weapon should be in slot 1");
-    assert(save.party[0].weapon_equipped[1] == true && "New weapon should be equipped");
-    assert(save.party[0].weapon_equipped[0] == false && "Old weapon should be unequipped");
+    FF1_ASSERT(save.party[0].weapons[1] != 0xFF && "Purchased weapon should be in slot 1");
+    FF1_ASSERT(save.party[0].weapon_equipped[1] == true && "New weapon should be equipped");
+    FF1_ASSERT(save.party[0].weapon_equipped[0] == false && "Old weapon should be unequipped");
     std::cout << "  PASS: Direct equip purchased weapon onto Hero 0, old DMG "
               << (int)init_dmg << " -> new DMG " << (int)save.party[0].stats.damage << std::endl;
 }
@@ -130,42 +130,42 @@ static void test_inn_spell_materia_assignment(const DataLoader& loader) {
 
     // Add FIRE (ID 4) to party spell materia pool
     int copy_fire = SpellInventory::add_copy(save, 4);
-    assert(copy_fire >= 0);
+    FF1_ASSERT(copy_fire >= 0);
 
-    // Open Coneria Inn (shop_id = 4)
-    shop.open_shop(4, loader, save);
-    assert(shop.get_shop_mode() == ShopMode::INN_CONFIRM);
+    // Open Coneria Inn (shop_id = 51)
+    shop.open_shop(51, loader, save);
+    FF1_ASSERT(shop.get_shop_mode() == ShopMode::INN_PROMPT);
 
     // Rest at Inn (YES) -> INN_RESTING
     shop.handle_shop_input(InputKey::CONFIRM, save, loader, audio, msg);
-    assert(shop.get_shop_mode() == ShopMode::INN_RESTING);
+    FF1_ASSERT(shop.get_shop_mode() == ShopMode::INN_RESTING);
 
     // Wake up from resting -> Transitions to SPELL_ASSIGN_SELECT_HERO because unassigned spells exist!
     shop.handle_shop_input(InputKey::CONFIRM, save, loader, audio, msg);
-    assert(shop.get_shop_mode() == ShopMode::SPELL_ASSIGN_SELECT_HERO);
+    FF1_ASSERT(shop.get_shop_mode() == ShopMode::SPELL_ASSIGN_SELECT_HERO);
 
     // Select Hero 3 (Black Mage): move down 3 times
     shop.handle_shop_input(InputKey::DOWN, save, loader, audio, msg);
     shop.handle_shop_input(InputKey::DOWN, save, loader, audio, msg);
     shop.handle_shop_input(InputKey::DOWN, save, loader, audio, msg);
-    assert(shop.get_shop_cursor() == 3);
+    FF1_ASSERT(shop.get_shop_cursor() == 3);
 
     // Confirm Hero 3 -> SPELL_ASSIGN_SELECT_SLOT
     shop.handle_shop_input(InputKey::CONFIRM, save, loader, audio, msg);
-    assert(shop.get_shop_mode() == ShopMode::SPELL_ASSIGN_SELECT_SLOT);
-    assert(shop.get_spell_assign_hero() == 3);
+    FF1_ASSERT(shop.get_shop_mode() == ShopMode::SPELL_ASSIGN_SELECT_SLOT);
+    FF1_ASSERT(shop.get_spell_assign_hero() == 3);
 
     // Confirm slot 0 (Tier 0 Slot 0) -> SPELL_ASSIGN_SELECT_COPY
     shop.handle_shop_input(InputKey::CONFIRM, save, loader, audio, msg);
-    assert(shop.get_shop_mode() == ShopMode::SPELL_ASSIGN_SELECT_COPY);
+    FF1_ASSERT(shop.get_shop_mode() == ShopMode::SPELL_ASSIGN_SELECT_COPY);
 
     // Confirm assigning FIRE copy
     shop.handle_shop_input(InputKey::CONFIRM, save, loader, audio, msg);
-    assert(shop.get_shop_mode() == ShopMode::SPELL_ASSIGN_SELECT_SLOT);
+    FF1_ASSERT(shop.get_shop_mode() == ShopMode::SPELL_ASSIGN_SELECT_SLOT);
 
     // Verify spell was assigned to Black Mage
-    assert(save.party[3].spells[0][0] == 4 && "Black Mage should now have FIRE in Tier 1 Slot 1");
-    assert(save.spell_inventory[copy_fire].equipped_hero == 3);
+    FF1_ASSERT(save.party[3].spells[0][0] == 4 && "Black Mage should now have FIRE in Tier 1 Slot 1");
+    FF1_ASSERT(save.spell_inventory[copy_fire].equipped_hero == 3);
 
     std::cout << "  PASS: Spell Materia FIRE successfully assigned to Black Mage via Inn flow" << std::endl;
 }
@@ -182,30 +182,30 @@ static void test_item_menu_category_tabs(const DataLoader& loader, const MapLoad
 
     MenuEngine menu(loader);
     menu.open_main_menu();
-    assert(menu.get_state() == MenuState::MAIN_MENU);
+    FF1_ASSERT(menu.get_state() == MenuState::MAIN_MENU);
 
     // Open Item Menu
     menu.handle_input(InputKey::CONFIRM, save, map_engine, audio, dummy_msg);
-    assert(menu.get_state() == MenuState::ITEM_MENU);
+    FF1_ASSERT(menu.get_state() == MenuState::ITEM_MENU);
 
     // Default tab is ALL
-    assert(menu.get_item_tab() == ItemTab::ALL);
+    FF1_ASSERT(menu.get_item_tab() == ItemTab::ALL);
 
     // Switch Tab to CONSUMABLES via RIGHT
     menu.handle_input(InputKey::RIGHT, save, map_engine, audio, dummy_msg);
-    assert(menu.get_item_tab() == ItemTab::CONSUMABLES);
+    FF1_ASSERT(menu.get_item_tab() == ItemTab::CONSUMABLES);
 
     // Switch Tab to KEY_ITEMS via RIGHT
     menu.handle_input(InputKey::RIGHT, save, map_engine, audio, dummy_msg);
-    assert(menu.get_item_tab() == ItemTab::KEY_ITEMS);
+    FF1_ASSERT(menu.get_item_tab() == ItemTab::KEY_ITEMS);
 
     // Wrap around to ALL via RIGHT
     menu.handle_input(InputKey::RIGHT, save, map_engine, audio, dummy_msg);
-    assert(menu.get_item_tab() == ItemTab::ALL);
+    FF1_ASSERT(menu.get_item_tab() == ItemTab::ALL);
 
     // Switch Tab to KEY_ITEMS via LEFT
     menu.handle_input(InputKey::LEFT, save, map_engine, audio, dummy_msg);
-    assert(menu.get_item_tab() == ItemTab::KEY_ITEMS);
+    FF1_ASSERT(menu.get_item_tab() == ItemTab::KEY_ITEMS);
 
     std::cout << "  PASS: Item tabs cycle properly between ALL, CONSUMABLES, and KEY_ITEMS" << std::endl;
 }
@@ -213,17 +213,20 @@ static void test_item_menu_category_tabs(const DataLoader& loader, const MapLoad
 // -------------------------------------------------------------
 // Test 4: Post-Battle Hazard & Encounter Grace Period
 // -------------------------------------------------------------
-static void test_post_battle_grace_period(const DataLoader& loader, const MapLoader& map_loader, RNG& rng) {
+static void test_post_battle_grace_period(const DataLoader&, const MapLoader&, RNG& rng) {
     std::cout << "Test 4: Post-Battle Hazard & Encounter Grace Period..." << std::endl;
-    MapEngine map(loader, map_loader, rng);
+    // Use unloaded mock loader so mock hazard tile 6 is walkable (bank_00.dat marks tile 6 solid on standard tilesets)
+    DataLoader mock_loader;
+    MapLoader mock_map_loader;
+    MapEngine map(mock_loader, mock_map_loader, rng);
     GameSaveData save = create_test_party();
 
     // Set grace steps to 2
     map.set_hazard_grace_steps(2);
-    assert(map.get_hazard_grace_steps() == 2);
+    FF1_ASSERT(map.get_hazard_grace_steps() == 2);
 
     // Encounter check must be suppressed during grace
-    assert(!map.check_encounter(VehicleType::WALK) && "Encounter must be suppressed during grace");
+    FF1_ASSERT(!map.check_encounter(VehicleType::WALK) && "Encounter must be suppressed during grace");
 
     // Setup lava tile at (10, 11)
     map.load_map(4, MapType::STANDARD_MAP); // Mt Gulg or standard map
@@ -237,20 +240,20 @@ static void test_post_battle_grace_period(const DataLoader& loader, const MapLoa
 
     // Step 1: Move south onto lava tile
     bool moved1 = map.move_player(Direction::DOWN, save, msg, spike, shop);
-    assert(moved1);
-    assert(map.get_hazard_grace_steps() == 1);
-    assert(save.party[0].stats.hp == hp_before && "Lava hazard damage must be ignored on grace step 1");
-    assert(!map.check_encounter(VehicleType::WALK) && "Encounter must still be suppressed on grace step 1");
+    FF1_ASSERT(moved1);
+    FF1_ASSERT(map.get_hazard_grace_steps() == 1);
+    FF1_ASSERT(save.party[0].stats.hp == hp_before && "Lava hazard damage must be ignored on grace step 1");
+    FF1_ASSERT(!map.check_encounter(VehicleType::WALK) && "Encounter must still be suppressed on grace step 1");
 
     // Step 2: Move north back to safe tile
     bool moved2 = map.move_player(Direction::UP, save, msg, spike, shop);
-    assert(moved2);
-    assert(map.get_hazard_grace_steps() == 0);
+    FF1_ASSERT(moved2);
+    FF1_ASSERT(map.get_hazard_grace_steps() == 0);
 
     // Step 3: Grace has expired; moving south onto lava tile again should inflict hazard damage!
     bool moved3 = map.move_player(Direction::DOWN, save, msg, spike, shop);
-    assert(moved3);
-    assert(save.party[0].stats.hp == hp_before - 1 && "Lava hazard damage should apply once grace period ends");
+    FF1_ASSERT(moved3);
+    FF1_ASSERT(save.party[0].stats.hp == hp_before - 1 && "Lava hazard damage should apply once grace period ends");
 
     std::cout << "  PASS: 2-step post-battle grace successfully blocked lava hazard damage and random encounters" << std::endl;
 }
@@ -264,8 +267,9 @@ static void test_poison_step_damage(const DataLoader& loader, const MapLoader& m
     GameSaveData save = create_test_party();
 
     map.load_map(0, MapType::OVERWORLD);
-    save.player_x = 10;
-    save.player_y = 10;
+    save.player_x = 153;
+    save.player_y = 163;
+    map.set_tile_at(153, 164, 0); // Walkable grass south of player
     save.vehicle = static_cast<uint8_t>(VehicleType::WALK);
 
     // Poison Hero 0
@@ -276,8 +280,8 @@ static void test_poison_step_damage(const DataLoader& loader, const MapLoader& m
     int spike = -1, shop = -1;
     // Step on foot
     map.move_player(Direction::DOWN, save, msg, spike, shop);
-    assert(save.party[0].stats.hp == hp_before - 1 && "Poisoned hero on foot should lose 1 HP per step");
-    assert(msg.find("Poison") != std::string::npos);
+    FF1_ASSERT(save.party[0].stats.hp == hp_before - 1 && "Poisoned hero on foot should lose 1 HP per step");
+    FF1_ASSERT(msg.find("Poison") != std::string::npos);
 
     std::cout << "  PASS: Poison step damage correctly applied on field movement" << std::endl;
 }
@@ -289,7 +293,7 @@ int main() {
 
     DataLoader loader;
     bool data_ok = loader.load_all();
-    assert(data_ok && "DataLoader failed to load data/");
+    FF1_ASSERT(data_ok && "DataLoader failed to load data/");
 
     MapLoader map_loader;
     map_loader.load_all_maps(&loader);
