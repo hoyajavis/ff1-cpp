@@ -89,6 +89,14 @@ int main() {
         FF1_ASSERT(qol.enable_battle_transitions == true);
         FF1_ASSERT(qol.startup_wizard_completed == true);
 
+        // Once wizard is completed, NEW GAME should skip PRESET_SELECT and go straight to party creation
+        FF1_ASSERT(intro.get_title_cursor() == 1); // NEW GAME
+        act = intro.handle_input(InputKey::CONFIRM, false);
+        FF1_ASSERT(act == IntroAction::SOUND_SEL);
+        FF1_ASSERT(intro.get_state() == IntroState::PARTY_CREATION_CLASS && "NEW GAME must skip preset menu after wizard");
+        act = intro.handle_input(InputKey::CANCEL, false);
+        FF1_ASSERT(intro.get_state() == IntroState::TITLE_SCREEN && "Cancelling slot 0 must return to title after wizard");
+
         // Test Wizard with Purist 1987 Selection
         qol.startup_wizard_completed = false;
         intro.start_startup_wizard();

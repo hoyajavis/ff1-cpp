@@ -104,8 +104,13 @@ IntroAction IntroEngine::handle_input(InputKey key, bool has_save_file) {
                         action = IntroAction::CONTINUE_GAME;
                     }
                 } else { // NEW GAME
-                    state_ = IntroState::PRESET_SELECT;
-                    preset_cursor_ = 0;
+                    if (qol_settings_ && qol_settings_->startup_wizard_completed) {
+                        state_ = IntroState::PARTY_CREATION_CLASS;
+                        reset_party_creation();
+                    } else {
+                        state_ = IntroState::PRESET_SELECT;
+                        preset_cursor_ = 0;
+                    }
                     action = IntroAction::SOUND_SEL;
                 }
             }
@@ -335,7 +340,11 @@ IntroAction IntroEngine::handle_input(InputKey key, bool has_save_file) {
                     active_slot_--;
                     action = IntroAction::SOUND_MOVE;
                 } else {
-                    state_ = IntroState::PRESET_SELECT;
+                    if (qol_settings_ && qol_settings_->startup_wizard_completed) {
+                        state_ = IntroState::TITLE_SCREEN;
+                    } else {
+                        state_ = IntroState::PRESET_SELECT;
+                    }
                     action = IntroAction::SOUND_MOVE;
                 }
             }
