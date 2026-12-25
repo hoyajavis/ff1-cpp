@@ -356,9 +356,65 @@ void BattleRenderer::draw_battle(
     int badge_x = surface.width - 10 - static_cast<int>(speed_badge.size()) * 8;
     Font::draw_string_px(surface, badge_x, 8, speed_badge, auto_active ? 0xFFFFD700 : 0xFF8B949E);
 
-    std::string banner_text = battle.get_current_narrative();
-    if (banner_text.empty()) {
-        banner_text = "Encounter! Choose your commands.";
+    // Top banner shows high-level phase/turn/action headline only (detailed log lives in BATTLE ACTION panel)
+    std::string banner_text;
+    const std::string hero_name = (active_hero < 4) ? save_data.party[active_hero].name : "HERO";
+    switch (bstate) {
+        case BattleState::SURPRISE_CHECK:
+            if (battle.get_surprise() == SurpriseType::PREEMPTIVE) banner_text = "Preemptive Strike!";
+            else if (battle.get_surprise() == SurpriseType::AMBUSH) banner_text = "Monsters Strike First!";
+            else banner_text = "Encounter!";
+            break;
+        case BattleState::HERO_COMMAND_SELECT:
+            banner_text = is_ws ? (hero_name + "'s Turn - Choose Command") : (hero_name + "'s Turn");
+            break;
+        case BattleState::SUBMENU_MAGIC:
+            banner_text = is_ws ? (hero_name + "'s Turn - Magic") : (hero_name + ": Magic");
+            break;
+        case BattleState::SUBMENU_ITEM:
+            banner_text = is_ws ? (hero_name + "'s Turn - Items") : (hero_name + ": Items");
+            break;
+        case BattleState::TARGET_SELECT:
+            banner_text = battle.is_targeting_party() ? "Select Ally" : "Select Target";
+            break;
+        case BattleState::ROUND_EXECUTION:
+        case BattleState::ACTION_ANIMATION:
+            if (anim.active) {
+                std::string actor_name = anim.is_party_actor
+                    ? ((anim.actor_idx < 4) ? save_data.party[anim.actor_idx].name : "HERO")
+                    : ((anim.actor_idx < monsters.size()) ? monsters[anim.actor_idx].name : "FOE");
+                if (anim.action_type == ActionType::MAGIC) {
+                    std::string sp_name = (anim.spell_id < 64)
+                        ? data_utils::get_spell_name(anim.spell_id)
+                        : ((anim.spell_id >= 66 && anim.spell_id < 92)
+                            ? data_utils::get_monster_skill_name(static_cast<uint8_t>(anim.spell_id - 66))
+                            : "Magic");
+                    banner_text = actor_name + " - " + sp_name;
+                } else if (anim.action_type == ActionType::ITEM) {
+                    banner_text = actor_name + " - Item";
+                } else if (anim.action_type == ActionType::DEFEND) {
+                    banner_text = actor_name + " - Defend";
+                } else if (anim.action_type == ActionType::RUN) {
+                    banner_text = "Fleeing...";
+                } else {
+                    banner_text = actor_name + " - Attack";
+                }
+            } else {
+                banner_text = battle.is_escaped() ? "Escaped!" : "Resolving Round";
+            }
+            break;
+        case BattleState::VICTORY_SUMMARY:
+            banner_text = "Victory!";
+            break;
+        case BattleState::LEVEL_UP:
+            banner_text = "Level Up!";
+            break;
+        case BattleState::GAME_OVER:
+            banner_text = "Party Defeated";
+            break;
+        case BattleState::COMPLETE:
+            banner_text = battle.is_escaped() ? "Escaped!" : (battle.is_victory() ? "Victory!" : "Battle Over");
+            break;
     }
     int banner_max_chars = std::max(1, (badge_x - 12 - 6) / 8);
     if (static_cast<int>(banner_text.size()) > banner_max_chars) {
