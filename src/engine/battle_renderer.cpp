@@ -28,9 +28,9 @@ void BattleRenderer::draw_battle(
     int shake_x = anim.active ? anim.screen_shake : 0;
     bool is_ws = (surface.width >= 426);
 
-    // 0. Screen Background Clear
+    // 0. Screen Background Clear (brief impact flash on frames 6..8 for magic/skills)
     uint32_t bg_clear = 0xFF0D1117; // Modern Deep Slate
-    if (anim.active && anim.screen_flash) {
+    if (anim.active && anim.screen_flash && anim.timer >= 6 && anim.timer <= 8) {
         bg_clear = lut_NESPalette[anim.flash_color % 64];
     }
     UIRenderer::clear(surface, bg_clear);
@@ -110,11 +110,44 @@ void BattleRenderer::draw_battle(
         }
     }
 
-    for (size_t m = 0; m < monsters.size(); ++m) {
-        if (!monsters[m].alive) continue;
+    auto get_monster_center = [&](const ActiveMonster& mon, float& out_x, float& out_y) {
+        int mx = mon.screen_x + (is_ws ? 32 : 0);
+        int my = mon.screen_y + (is_ws ? 12 : 0);
+        int half_w = (mon.size_type == 3) ? 56 : (mon.size_type == 2) ? 32 : (mon.size_type == 1) ? 24 : 16;
+        int half_h = (mon.size_type == 3) ? 48 : (mon.size_type == 2) ? 32 : (mon.size_type == 1) ? 24 : 16;
+        out_x = static_cast<float>(mx + half_w);
+        out_y = static_cast<float>(my + half_h);
+    };
 
-        // Damage flashing
-        if (anim.active && anim.defender_flash && anim.is_party_actor && anim.target_idx == m) {
+    auto monster_hit_this_anim = [&](size_t m_idx, bool& out_slain) -> bool {
+        out_slain = false;
+        if (!anim.active) return false;
+        if (!anim.target_hits.empty()) {
+            for (const auto& h : anim.target_hits) {
+                if (!h.is_party && h.idx == m_idx) {
+                    out_slain = h.slain;
+                    return !h.is_heal && !h.is_ineffective && !h.is_miss;
+                }
+            }
+            return false;
+        }
+        if (anim.action_type == ActionType::ATTACK && anim.is_party_actor && anim.target_idx == m_idx && !anim.is_miss && !anim.is_ineffective) {
+            out_slain = anim.target_slain;
+            return true;
+        }
+        return false;
+    };
+
+    for (size_t m = 0; m < monsters.size(); ++m) {
+        bool slain_this_anim = false;
+        bool hit_this_anim = monster_hit_this_anim(m, slain_this_anim);
+
+        if (!monsters[m].alive && !(slain_this_anim && anim.timer < 20)) {
+            continue;
+        }
+
+        // Damage flashing during impact window
+        if (hit_this_anim && anim.timer >= 6 && anim.timer < 20 && ((anim.timer / 2) % 2 == 0)) {
             continue; // Blink
         }
 
@@ -300,7 +333,28 @@ void BattleRenderer::draw_battle(
                 target_y = static_cast<float>(is_ws ? (62 + anim.target_idx * 26) : (48 + anim.target_idx * 24));
             }
 
-            if (anim.is_miss || anim.is_ineffective) {
+            if (anim.action_type == ActionType::MAGIC && !anim.target_hits.empty()) {
+                const auto& sp = loader.get_spell(anim.spell_id);
+                for (const auto& hit : anim.target_hits) {
+                    float tx = 0.0f, ty = 0.0f;
+                    if (!hit.is_party && hit.idx < monsters.size()) {
+                        get_monster_center(monsters[hit.idx], tx, ty);
+                    } else if (hit.is_party && hit.idx < 4) {
+                        tx = static_cast<float>(is_ws ? (surface.width - 70) : 168) + 8.0f;
+                        ty = static_cast<float>(is_ws ? (62 + hit.idx * 26) : (48 + hit.idx * 24)) + 12.0f;
+                    } else {
+                        continue;
+                    }
+                    vis.fx_mgr.spawn_magic_vfx(tx, ty, anim.spell_id, sp.element);
+                    if (hit.is_ineffective || hit.is_miss) {
+                        vis.billboard_mgr.spawn_miss(tx - 16.0f, ty - 8.0f, hit.is_ineffective);
+                    } else if (hit.is_heal && hit.damage > 0) {
+                        vis.billboard_mgr.spawn_heal(tx - 8.0f, ty - 8.0f, hit.damage);
+                    } else if (hit.damage > 0) {
+                        vis.billboard_mgr.spawn_damage(tx - 8.0f, ty - 8.0f, hit.damage, 1, false);
+                    }
+                }
+            } else if (anim.is_miss || anim.is_ineffective) {
                 vis.billboard_mgr.spawn_miss(target_x, target_y, anim.is_ineffective);
             } else if (anim.action_type == ActionType::ATTACK) {
                 vis.billboard_mgr.spawn_damage(target_x, target_y, anim.damage, anim.hits, anim.is_crit);
@@ -316,8 +370,8 @@ void BattleRenderer::draw_battle(
                     if (is_aoe) {
                         for (size_t m = 0; m < monsters.size(); ++m) {
                             if (!monsters[m].alive) continue;
-                            float mx = static_cast<float>(monsters[m].screen_x + (is_ws ? 48 : 16) + 8);
-                            float my = static_cast<float>(monsters[m].screen_y + (is_ws ? 20 : 16) + 8);
+                            float mx = 0.0f, my = 0.0f;
+                            get_monster_center(monsters[m], mx, my);
                             vis.fx_mgr.spawn_magic_vfx(mx, my, anim.spell_id, sp.element);
                         }
                     } else {

@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace ff1 {
 
@@ -95,6 +96,16 @@ struct ActiveMonster {
     uint8_t ai_atk_pos = 0;
 };
 
+struct AnimTargetResult {
+    bool is_party = false;
+    size_t idx = 0;
+    int damage = 0;
+    bool is_heal = false;
+    bool is_miss = false;
+    bool is_ineffective = false;
+    bool slain = false;
+};
+
 struct BattleAnimationState {
     bool active = false;
     int timer = 0;              // Current animation tick
@@ -114,6 +125,7 @@ struct BattleAnimationState {
     bool defender_flash = false;// Defender sprite flashing
     bool screen_flash = false;  // Magic screen flash active
     uint8_t flash_color = 0x30; // NES color for screen flash
+    std::vector<AnimTargetResult> target_hits;
 };
 
 struct BattleItemEntry {

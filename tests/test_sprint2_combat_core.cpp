@@ -10,6 +10,9 @@
 #include "core/intro_engine.hpp"
 #include "engine/rng.hpp"
 #include "engine/qol_settings.hpp"
+#include "engine/audio_engine.hpp"
+#include "engine/battle_renderer.hpp"
+#include "ui/pixel_surface.hpp"
 
 using namespace ff1;
 
@@ -250,6 +253,116 @@ void test_us2_3_turn_queue_and_initiative() {
     std::cout << "  -> SUCCESS: Status condition checks and turn filtering verified." << std::endl;
 }
 
+void test_us2_4_lethal_aoe_harm_animation_and_vfx() {
+    std::cout << "Running Test US-2.4: Lethal AoE HARM Defers Victory & Spawns Per-Target VFX/Damage..." << std::endl;
+
+    DataLoader loader;
+    loader.load_all();
+    RNG rng;
+    AudioEngine audio;
+    BattleEngine battle(loader, rng, true);
+
+    GameSaveData save = IntroEngine::create_new_game_party(
+        {ClassType::WARRIOR, ClassType::THIEF, ClassType::BLACK_MAGE, ClassType::WHITE_MAGE},
+        {"WAR", "THI", "BLM", "WHM"}
+    );
+    // Hero position 4 (index 3) is White Mage with HARM (spell_id = 1) and high agility so she casts first
+    save.party[3].stats.agility = 250;
+    save.party[3].stats.intelligence = 40;
+    save.party[3].spells[0][0] = 1; // HARM
+    save.party[3].stats.mp[0] = 4;
+    for (size_t i = 0; i < 3; ++i) save.party[i].stats.agility = 1;
+
+    battle.start_battle(save, 0, 0x01, MapType::OVERWORLD);
+    // Turn formation into 5 weak undead Zombies so HARM kills all 5 in one cast
+    auto& mons = battle.get_monsters_mut();
+    mons.clear();
+    for (int i = 0; i < 5; ++i) {
+        ActiveMonster z;
+        z.enemy_id = 12; // Zombie
+        z.name = "ZOMBIE";
+        z.hp = 10;
+        z.max_hp = 20;
+        z.mag_def = 0;
+        z.category = static_cast<uint8_t>(Category::UNDEAD);
+        z.alive = true;
+        z.screen_x = 16 + (i % 2) * 36;
+        z.screen_y = 56 + (i / 2) * 32;
+        mons.push_back(z);
+    }
+
+    // Heroes 0..2 defend (cursor stays on DEFEND after Hero 0), Hero 3 (White Mage) casts HARM
+    battle.handle_battle_input(InputKey::DOWN, save, audio);
+    battle.handle_battle_input(InputKey::DOWN, save, audio);
+    battle.handle_battle_input(InputKey::DOWN, save, audio);
+    battle.handle_battle_input(InputKey::CONFIRM, save, audio); // Hero 0 DEFEND
+    battle.handle_battle_input(InputKey::CONFIRM, save, audio); // Hero 1 DEFEND
+    battle.handle_battle_input(InputKey::CONFIRM, save, audio); // Hero 2 DEFEND
+
+    // Hero 3: navigate from DEFEND (3) -> (3+3)%5 = 1 (MAGIC) -> Tier 1 slot 0 (HARM, AoE)
+    battle.handle_battle_input(InputKey::DOWN, save, audio);
+    battle.handle_battle_input(InputKey::DOWN, save, audio);
+    battle.handle_battle_input(InputKey::DOWN, save, audio);
+    battle.handle_battle_input(InputKey::CONFIRM, save, audio); // MAGIC
+    battle.handle_battle_input(InputKey::CONFIRM, save, audio); // HARM
+    FF1_ASSERT(battle.get_state() == BattleState::ROUND_EXECUTION);
+
+    // Step through turn queue entries until White Mage casts HARM
+    bool cast_harm = false;
+    for (int i = 0; i < 16; ++i) {
+        bool stepped = battle.step_combat_turn(save, audio);
+        FF1_ASSERT(stepped);
+        if (battle.get_animation_state().active &&
+            battle.get_animation_state().action_type == ActionType::MAGIC &&
+            battle.get_animation_state().is_party_actor &&
+            battle.get_animation_state().spell_id == 1) {
+            cast_harm = true;
+            break;
+        }
+        // Finish non-HARM animations before stepping next actor
+        while (battle.get_animation_state().active) {
+            battle.update_animation(save, audio);
+        }
+    }
+    FF1_ASSERT(cast_harm);
+    for (const auto& m : battle.get_monsters()) {
+        FF1_ASSERT(!m.alive);
+    }
+
+    // MUST stay in ROUND_EXECUTION with active animation instead of skipping to VICTORY_SUMMARY
+    FF1_ASSERT(battle.get_state() == BattleState::ROUND_EXECUTION);
+    FF1_ASSERT(!battle.is_victory());
+    FF1_ASSERT(battle.get_animation_state().active);
+    FF1_ASSERT(battle.get_animation_state().target_hits.size() == 5);
+    FF1_ASSERT(battle.get_current_narrative().find("HARM") != std::string::npos);
+
+    for (const auto& h : battle.get_animation_state().target_hits) {
+        FF1_ASSERT(!h.is_party);
+        FF1_ASSERT(h.damage > 0);
+        FF1_ASSERT(h.slain);
+    }
+
+    // Render frames up to timer == 6 and verify VFX particles + 5 damage billboards spawn
+    std::vector<uint32_t> fb(256 * 240, 0);
+    PixelSurface surface(fb, 256, 240);
+    while (battle.get_animation_state().active && battle.get_animation_state().timer < 6) {
+        battle.update_animation(save, audio);
+    }
+    FF1_ASSERT(battle.get_animation_state().active);
+    FF1_ASSERT(battle.get_animation_state().timer == 6);
+    BattleRenderer::draw_battle(surface, 6, battle, save, loader);
+    FF1_ASSERT(battle.get_visual_state().fx_mgr.get_particles().size() >= 5);
+    FF1_ASSERT(battle.get_visual_state().billboard_mgr.get_billboards().size() == 5);
+
+    // Finish the animation -> NOW transition to VICTORY_SUMMARY
+    while (battle.get_animation_state().active) {
+        battle.update_animation(save, audio);
+    }
+    FF1_ASSERT(battle.is_victory());
+    FF1_ASSERT(battle.get_state() == BattleState::VICTORY_SUMMARY);
+    std::cout << "  -> SUCCESS: Lethal AoE HARM played VFX, spawned 5 damage billboards, and deferred victory." << std::endl;
+}
+
 int main(int argc, char* argv[]) {
     (void)argc;
     (void)argv;
@@ -260,6 +373,7 @@ int main(int argc, char* argv[]) {
     test_us2_1_smart_retargeting();
     test_us2_2_formula_bug_remediation_and_multipliers();
     test_us2_3_turn_queue_and_initiative();
+    test_us2_4_lethal_aoe_harm_animation_and_vfx();
 
     std::cout << "==========================================" << std::endl;
     std::cout << "ALL SPRINT 2 (COMBAT CORE) TESTS PASSED!  " << std::endl;

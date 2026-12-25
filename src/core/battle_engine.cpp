@@ -82,7 +82,16 @@ void BattleEngine::build_initiative_queue(GameSaveData& save_data) {
 }
 
 bool BattleEngine::step_combat_turn(GameSaveData& save_data, AudioEngine& audio) {
-    if (battle_over_ || state_ == BattleState::VICTORY_SUMMARY || state_ == BattleState::LEVEL_UP || state_ == BattleState::COMPLETE) {
+    if (battle_over_ || state_ == BattleState::VICTORY_SUMMARY || state_ == BattleState::LEVEL_UP || state_ == BattleState::GAME_OVER || state_ == BattleState::COMPLETE) {
+        return false;
+    }
+
+    // If a prior action eliminated the last monster/hero and a caller stepped
+    // again without running update_animation(), finalize battle end now.
+    bool any_monster_alive = std::any_of(monsters_.begin(), monsters_.end(), [](const ActiveMonster& m) { return m.alive; });
+    bool any_hero_alive = std::any_of(save_data.party.begin(), save_data.party.end(), [](const PartyCharacter& c) { return is_hero_conscious(c); });
+    if (!any_monster_alive || !any_hero_alive) {
+        check_battle_end(save_data, &audio);
         return false;
     }
 
@@ -111,17 +120,26 @@ bool BattleEngine::step_combat_turn(GameSaveData& save_data, AudioEngine& audio)
 
     turn_queue_.advance();
     execute_queue_entry(*entry, save_data, &audio);
-    check_battle_end(save_data, &audio);
+
+    // Defer battle-end transition until the active action animation completes
+    // so VFX, floating damage numbers, and action narrative are actually shown.
+    if (anim_state_.active && state_ != BattleState::COMPLETE) {
+        bool post_monster_alive = std::any_of(monsters_.begin(), monsters_.end(), [](const ActiveMonster& m) { return m.alive; });
+        bool post_hero_alive = std::any_of(save_data.party.begin(), save_data.party.end(), [](const PartyCharacter& c) { return is_hero_conscious(c); });
+        if (!post_monster_alive || !post_hero_alive) {
+            anim_state_.max_timer = std::max(anim_state_.max_timer, 36);
+        }
+    } else if (state_ != BattleState::COMPLETE) {
+        check_battle_end(save_data, &audio);
+    }
     return true;
 }
 
 bool BattleEngine::update_animation(GameSaveData& save_data, AudioEngine& audio) {
-    (void)save_data;
-    (void)audio;
     if (!anim_state_.active) return false;
 
     anim_state_.timer++;
-    if (anim_state_.screen_shake > 0) {
+    if (anim_state_.screen_shake != 0) {
         anim_state_.screen_shake = (anim_state_.timer % 2 == 0) ? -anim_state_.screen_shake : anim_state_.screen_shake;
     }
 
@@ -131,6 +149,10 @@ bool BattleEngine::update_animation(GameSaveData& save_data, AudioEngine& audio)
         anim_state_.screen_shake = 0;
         anim_state_.screen_flash = false;
         anim_state_.defender_flash = false;
+        anim_state_.target_hits.clear();
+        if (!battle_over_ && state_ == BattleState::ROUND_EXECUTION) {
+            check_battle_end(save_data, &audio);
+        }
         return false;
     }
     return true;

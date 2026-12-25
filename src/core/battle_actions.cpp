@@ -61,6 +61,7 @@ void BattleEngine::execute_attack(size_t attacker_idx, bool attacker_is_party, s
                     target_idx = living_idx;
                 } else {
                     log_msg(hero.name + " attacks... Ineffective!");
+                    anim_state_ = BattleAnimationState{};
                     anim_state_.active = true;
                     anim_state_.timer = 0;
                     anim_state_.max_timer = 20;
@@ -74,6 +75,7 @@ void BattleEngine::execute_attack(size_t attacker_idx, bool attacker_is_party, s
                 }
             } else {
                 log_msg(hero.name + " attacks... Ineffective!");
+                anim_state_ = BattleAnimationState{};
                 anim_state_.active = true;
                 anim_state_.timer = 0;
                 anim_state_.max_timer = 20;
@@ -137,6 +139,7 @@ void BattleEngine::execute_attack(size_t attacker_idx, bool attacker_is_party, s
             if (audio) audio->play_sfx(SoundEffect::PLAYER_ATTACK, get_spatial_pan(0.5f));
         }
 
+        anim_state_ = BattleAnimationState{};
         anim_state_.active = true;
         anim_state_.timer = 0;
         anim_state_.max_timer = 24;
@@ -260,6 +263,7 @@ void BattleEngine::execute_attack(size_t attacker_idx, bool attacker_is_party, s
             if (audio) audio->play_sfx(SoundEffect::ATTACK, get_spatial_pan(-0.5f));
         }
 
+        anim_state_ = BattleAnimationState{};
         anim_state_.active = true;
         anim_state_.timer = 0;
         anim_state_.max_timer = 24;
@@ -385,6 +389,7 @@ void BattleEngine::execute_run(size_t actor_idx, GameSaveData& save_data, AudioE
     uint8_t level = save_data.party[actor_idx].level;
 
     if (combat_formulas::calculate_run_success(luck, level, rng_)) {
+        anim_state_ = BattleAnimationState{};
         escaped_ = true;
         battle_over_ = true;
         state_ = BattleState::COMPLETE;
