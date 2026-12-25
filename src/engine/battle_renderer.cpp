@@ -344,22 +344,35 @@ void BattleRenderer::draw_battle(
     vis.fx_mgr.render(surface);
     vis.billboard_mgr.render(surface);
 
-    // 5. Top Overhead Action Banner
+    // 5. Top Overhead Action Banner (single-line, badge right-aligned inside border)
     UIRenderer::draw_rect(surface, 6, 4, surface.width - 12, 16, 0xCC161B22);
     UIRenderer::draw_rect(surface, 6, 4, surface.width - 12, 1, 0xFF30363D);
     UIRenderer::draw_rect(surface, 6, 19, surface.width - 12, 1, 0xFF30363D);
-
-    std::string banner_text = battle.get_current_narrative();
-    if (banner_text.empty()) {
-        banner_text = "Encounter! Choose your commands.";
-    }
-    Font::draw_string_px(surface, 12, 8, banner_text.substr(0, 48), 0xFFF0F6FC);
 
     // Speed / Auto-Battle Badge on Top-Right
     const auto* qol = battle.get_qol_settings();
     bool auto_active = (qol != nullptr) ? qol->auto_battle_repeat_turn : false;
     std::string speed_badge = auto_active ? "[AUTO 2x]" : "[1x]";
-    Font::draw_string_px(surface, surface.width - 64, 8, speed_badge, auto_active ? 0xFFFFD700 : 0xFF8B949E);
+    int badge_x = surface.width - 10 - static_cast<int>(speed_badge.size()) * 8;
+    Font::draw_string_px(surface, badge_x, 8, speed_badge, auto_active ? 0xFFFFD700 : 0xFF8B949E);
+
+    std::string banner_text = battle.get_current_narrative();
+    if (banner_text.empty()) {
+        banner_text = "Encounter! Choose your commands.";
+    }
+    int banner_max_chars = std::max(1, (badge_x - 12 - 6) / 8);
+    if (static_cast<int>(banner_text.size()) > banner_max_chars) {
+        if (banner_max_chars > 2) {
+            size_t cut = banner_text.rfind(' ', static_cast<size_t>(banner_max_chars - 2));
+            if (cut == std::string::npos || cut == 0) {
+                cut = static_cast<size_t>(banner_max_chars - 2);
+            }
+            banner_text = banner_text.substr(0, cut) + "..";
+        } else {
+            banner_text.resize(static_cast<size_t>(banner_max_chars));
+        }
+    }
+    Font::draw_string_px(surface, 12, 8, banner_text, 0xFFF0F6FC);
 
     // 6. Lower Dual-Panel Widescreen HUD ($X=0 \dots 480, Y=175 \dots 268$)
     int hud_y = is_ws ? 175 : 152;
@@ -387,7 +400,7 @@ void BattleRenderer::draw_battle(
 
         const char* cmds[5] = {"ATTACK", "MAGIC", "ITEM", "DEFEND", "FLEE"};
         for (int c = 0; c < 5; ++c) {
-            int cx = (c < 3) ? 14 : 68;
+            int cx = (c < 3) ? 14 : (is_ws ? 68 : 64);
             int cy = hud_y + 20 + (c % 3) * 16;
             bool selected = (cmd == c);
             if (selected) {
@@ -412,7 +425,8 @@ void BattleRenderer::draw_battle(
                 bool sel = (battle.get_target_cursor() == m);
                 if (sel) Font::draw_string_px(surface, 14, ty, ">", 0xFFFFD700);
                 std::string mlabel = monsters[m].name;
-                Font::draw_string_px(surface, 22, ty, mlabel.substr(0, 16), sel ? 0xFFFFFFFF : 0xFFC9D1D9);
+                int name_max = std::max(1, (mid_x - 28) / 8);
+                Font::draw_string_px(surface, 22, ty, mlabel.substr(0, static_cast<size_t>(name_max)), sel ? 0xFFFFFFFF : 0xFFC9D1D9);
                 displayed++;
             }
         }
@@ -431,8 +445,17 @@ void BattleRenderer::draw_battle(
             if (sp_id != 0xFF) {
                 Font::draw_string_px(surface, 22, sy, data_utils::get_spell_name(sp_id), sel ? 0xFFFFFFFF : 0xFFC9D1D9);
                 if (sel) {
-                    std::string t_badge = "[" + data_utils::get_spell_target_str(sp_id) + "]";
-                    Font::draw_string_px(surface, 64, sy, t_badge, 0xFFE5C07B);
+                    std::string t_str = data_utils::get_spell_target_str(sp_id);
+                    if (!is_ws) {
+                        if (t_str == "ALL ALLIES") t_str = "PARTY";
+                        else if (t_str == "ONE ALLY") t_str = "1ALY";
+                        else if (t_str == "ALL FOES") t_str = "ALL";
+                        else if (t_str == "ONE FOE") t_str = "1FOE";
+                        else if (t_str == "CASTER") t_str = "SELF";
+                    }
+                    std::string t_badge = "[" + t_str + "]";
+                    int tbadge_x = std::max(56, (mid_x - 8) - static_cast<int>(t_badge.size()) * 8);
+                    Font::draw_string_px(surface, tbadge_x, sy, t_badge, 0xFFE5C07B);
                 }
             } else {
                 Font::draw_string_px(surface, 22, sy, "---", 0xFF484F58);
@@ -465,7 +488,8 @@ void BattleRenderer::draw_battle(
                 if (!avail_items[item_idx].count_str.empty()) {
                     label += " " + avail_items[item_idx].count_str;
                 }
-                Font::draw_string_px(surface, 22, iy, label.substr(0, 16), sel ? 0xFFFFFFFF : 0xFFC9D1D9);
+                int label_max = std::max(1, (mid_x - 28) / 8);
+                Font::draw_string_px(surface, 22, iy, label.substr(0, static_cast<size_t>(label_max)), sel ? 0xFFFFFFFF : 0xFFC9D1D9);
             }
             if (cur < avail_items.size()) {
                 std::string desc;
@@ -483,7 +507,11 @@ void BattleRenderer::draw_battle(
     } else {
         Font::draw_string_px(surface, 12, hud_y + 6, "BATTLE ACTION", 0xFF58A6FF);
         int max_chars = std::max(1, (mid_x - 20) / 8);
-        Font::draw_string_px(surface, 14, hud_y + 24, battle.get_current_narrative().substr(0, max_chars), 0xFFF0F6FC);
+        int max_lines = std::max(1, (hud_h - 28) / 10);
+        auto wrapped = data_utils::wrap_text(battle.get_current_narrative(), static_cast<size_t>(max_chars));
+        for (size_t i = 0; i < wrapped.size() && static_cast<int>(i) < max_lines; ++i) {
+            Font::draw_string_px(surface, 14, hud_y + 22 + static_cast<int>(i) * 10, wrapped[i], 0xFFF0F6FC);
+        }
     }
 
     // --- RENDER BOTTOM-RIGHT PANEL: PERSISTENT PARTY STATUS DASHBOARD ---

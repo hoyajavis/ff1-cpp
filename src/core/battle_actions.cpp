@@ -129,7 +129,8 @@ void BattleEngine::execute_attack(size_t attacker_idx, bool attacker_is_party, s
                 target.hp -= res.total_damage;
             }
             std::string crit_str = res.is_crit ? " Critical hit!! " : " ";
-            log_msg(hero.name + " strikes " + target.name + "!" + crit_str + std::to_string(res.total_damage) + " dmg (" + std::to_string(res.hits_landed) + " Hits)");
+            std::string hit_word = (res.hits_landed == 1) ? " Hit)" : " Hits)";
+            log_msg(hero.name + " strikes " + target.name + "!" + crit_str + std::to_string(res.total_damage) + " dmg (" + std::to_string(res.hits_landed) + hit_word);
             if (audio) audio->play_sfx(res.is_crit ? SoundEffect::CRITICAL_HIT : SoundEffect::ATTACK_HIT, get_spatial_pan(-0.5f));
         } else {
             log_msg(hero.name + " attacks " + target.name + "... Miss!");
