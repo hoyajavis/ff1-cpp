@@ -450,17 +450,9 @@ bool QuestEngine::check_chest_interaction_impl(MapChest& chest, GameSaveData& sa
     // Read authentic 1:1 ROM contents from lut_Treasure when loader is provided
     uint8_t raw = (loader != nullptr) ? loader->get_treasure_content(chest.chest_id) : chest.chest_id;
 
-    if (raw < 0x1C) { // Items & Key Items (0..27)
-        static const char* kConsNames[6] = {
-            "HEAL Potion", "PURE Potion", "SOFT Potion", "TENT", "CABIN", "HOUSE"
-        };
-        if (raw < 6) {
-            if (uint8_t* slot = data_utils::consumable_slot_ptr(save_data.consumables, raw)) {
-                *slot = static_cast<uint8_t>(std::min<int>(99, static_cast<int>(*slot) + 1));
-            }
-            out_message = std::string("Opened chest! Found ") + kConsNames[raw] + "!";
-        } else {
-            size_t key_idx = static_cast<size_t>(raw - 6);
+    if (raw < 0x1C) { // Key Items (0x01..0x11) & Consumables (0x16..0x1B) per NES variables.inc
+        if (raw >= 0x01 && raw <= 0x11) {
+            size_t key_idx = static_cast<size_t>(raw - 1);
             if (key_idx < static_cast<size_t>(KeyItem::COUNT)) {
                 save_data.key_items_and_flags[key_idx] = 1;
                 KeyItem kitem = static_cast<KeyItem>(key_idx);
@@ -472,6 +464,24 @@ bool QuestEngine::check_chest_interaction_impl(MapChest& chest, GameSaveData& sa
             } else {
                 out_message = "Opened chest! Found Item #" + std::to_string(raw);
             }
+        } else if (raw >= 0x16 && raw <= 0x1B) {
+            uint8_t cons_slot = 0xFF;
+            const char* cons_name = "Potion";
+            switch (raw) {
+                case 0x16: cons_slot = 3; cons_name = "TENT"; break;
+                case 0x17: cons_slot = 4; cons_name = "CABIN"; break;
+                case 0x18: cons_slot = 5; cons_name = "HOUSE"; break;
+                case 0x19: cons_slot = 0; cons_name = "HEAL Potion"; break;
+                case 0x1A: cons_slot = 1; cons_name = "PURE Potion"; break;
+                case 0x1B: cons_slot = 2; cons_name = "SOFT Potion"; break;
+                default: break;
+            }
+            if (uint8_t* slot = data_utils::consumable_slot_ptr(save_data.consumables, cons_slot)) {
+                *slot = static_cast<uint8_t>(std::min<int>(99, static_cast<int>(*slot) + 1));
+            }
+            out_message = std::string("Opened chest! Found ") + cons_name + "!";
+        } else {
+            out_message = "Opened chest! Found nothing.";
         }
     } else if (raw < 0x44) { // Weapons (40 weapons: raw - 0x1C)
         uint8_t wid = raw - 0x1C;
@@ -486,7 +496,7 @@ bool QuestEngine::check_chest_interaction_impl(MapChest& chest, GameSaveData& sa
             }
             if (placed) break;
         }
-        if (loader != nullptr && (wid == 38 || wid == 30)) { // Masamune
+        if (loader != nullptr && wid == 39) { // Authentic ROM Masamune (0x43 - 0x1C)
             save_data.key_items_and_flags[QuestFlag::MASAMUNE_OBTAINED] = 1;
         }
         out_message = "Opened chest! Found " + data_utils::get_weapon_name(wid) + "!";

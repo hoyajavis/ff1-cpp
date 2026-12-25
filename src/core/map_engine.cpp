@@ -175,11 +175,9 @@ void MapEngine::setup_map_npcs(uint8_t map_id, const GameSaveData* save) {
     if (map_id == 8 || map_id == 9) { // Conelia Castle 1F/2F
         MapNPC king; king.id = 1; king.quest_id = 1; king.x = 16; king.y = 7; king.dialogue = "King Conelia: Please rescue Princess Sarah from Garland!"; add_or_update_npc(king);
         MapNPC sarah; sarah.id = 0x12; sarah.quest_id = 0x12; sarah.x = 18; sarah.y = 7; sarah.dialogue = "Princess Sarah: The 4 Light Warriors will save our world."; add_or_update_npc(sarah);
-        MapChest c1; c1.x = 7; c1.y = 11; c1.chest_id = 1; c1.value = 500; chests_.push_back(c1);
     } else if (map_id == 0) { // Conelia Town
         MapNPC n1; n1.id = 101; n1.x = 14; n1.y = 15; n1.dialogue = "Welcome to the City of Conelia!"; add_or_update_npc(n1);
         MapNPC n2; n2.id = 102; n2.x = 18; n2.y = 12; n2.dialogue = "The King seeks the 4 Light Warriors."; add_or_update_npc(n2);
-        MapChest c1; c1.x = 10; c1.y = 10; c1.chest_id = 2; c1.value = 300; chests_.push_back(c1);
     } else if (map_id == 1) { // Pravoka Town
         MapNPC bikke; bikke.id = 4; bikke.quest_id = 4; bikke.x = 16; bikke.y = 10; bikke.dialogue = "Yarr! Hand over your gold!"; add_or_update_npc(bikke);
     } else if (map_id == 10) { // Castle Elfland
@@ -225,13 +223,13 @@ void MapEngine::setup_map_npcs(uint8_t map_id, const GameSaveData* save) {
         chests_.push_back(masamune_chest);
     }
 
-    // Auto-scan all standard map chests (tile 0x34)
+    // Auto-scan authentic ROM standard map treasure chests (TP_SPEC_TREASURE -> prop1)
     if (map_type_ == MapType::STANDARD_MAP) {
-        uint8_t chest_idx = 0;
         for (int y = 0; y < height_; ++y) {
             for (int x = 0; x < width_; ++x) {
                 uint8_t t = get_tile_at(x, y);
-                if (t == 0x34) {
+                uint8_t prop0 = 0, prop1 = 0;
+                if (get_standard_tile_props(t, prop0, prop1) && (prop0 & 0x1E) == 0x08) {
                     bool exists = false;
                     for (auto& c : chests_) {
                         if (c.x == x && c.y == y) {
@@ -244,8 +242,7 @@ void MapEngine::setup_map_npcs(uint8_t map_id, const GameSaveData* save) {
                         MapChest mc;
                         mc.x = x;
                         mc.y = y;
-                        mc.chest_id = static_cast<uint8_t>((current_map_id_ * 4) + chest_idx);
-                        chest_idx++;
+                        mc.chest_id = prop1;
                         chests_.push_back(mc);
                     }
                 }
