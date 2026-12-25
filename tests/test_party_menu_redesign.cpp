@@ -90,14 +90,14 @@ int main() {
             }
         }
 
-        // Relic on-use spell cast verification
-        FF1_ASSERT(data_utils::get_weapon_cast_spell(37) == 22); // THOR HAMMER -> LIT2
-        FF1_ASSERT(data_utils::get_weapon_cast_spell(32) == 19); // HEAL STAFF -> HEAL
-        FF1_ASSERT(data_utils::get_weapon_cast_spell(33) == 20); // MAGE STAFF -> FIR2
-        FF1_ASSERT(data_utils::get_weapon_cast_spell(10) == 0xFF); // IRON SWORD -> None
-        FF1_ASSERT(data_utils::get_armor_cast_spell(13) == 22);  // ZEUS GAUNTLET -> LIT2
-        FF1_ASSERT(data_utils::get_armor_cast_spell(34) == 43);  // WHITE SHIRT -> INV2
-        FF1_ASSERT(data_utils::get_armor_cast_spell(0) == 0xFF);  // CLOTH -> None
+        // Relic on-use spell cast verification (authentic NES ROM IDs)
+        FF1_ASSERT(data_utils::get_weapon_cast_spell(35) == 22); // THOR HAMMER -> LIT2
+        FF1_ASSERT(data_utils::get_weapon_cast_spell(29) == 19); // HEAL STAFF -> HEAL
+        FF1_ASSERT(data_utils::get_weapon_cast_spell(30) == 20); // MAGE STAFF -> FIR2
+        FF1_ASSERT(data_utils::get_weapon_cast_spell(10) == 0xFF); // IRON STAFF -> None
+        FF1_ASSERT(data_utils::get_armor_cast_spell(36) == 22);  // ZEUS GAUNTLET -> LIT2
+        FF1_ASSERT(data_utils::get_armor_cast_spell(14) == 43);  // WHITE SHIRT -> INV2
+        FF1_ASSERT(data_utils::get_armor_cast_spell(0) == 0xFF);   // CLOTH -> None
 
         std::cout << "  -> SUCCESS: All 40 weapons and 40 armors have valid type badges, descriptions <= 2 lines, and accurate relic spells.\n";
     }

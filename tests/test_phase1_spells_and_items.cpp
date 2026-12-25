@@ -27,10 +27,10 @@ static GameSaveData create_test_party() {
     save.party[0].stats.hp = 300;
     save.party[0].stats.max_hp = 350;
     save.party[0].stats.evade = 50;
-    save.party[0].weapons[0] = 32; // Heal Staff
-    save.party[0].weapons[1] = 34; // Defense Sword
-    save.party[0].armors[0] = 13;  // Zeus Gauntlet
-    save.party[0].armors[1] = 32;  // Heal Helmet
+    save.party[0].weapons[0] = 29; // Heal Staff (ROM 29)
+    save.party[0].weapons[1] = 31; // Defense Sword (ROM 31)
+    save.party[0].armors[0] = 36;  // Zeus Gauntlet (ROM 36)
+    save.party[0].armors[1] = 30;  // Heal Helmet (ROM 30)
 
     // Hero 1: Red Wizard with WARP (Tier 5)
     save.party[1].name = "RED.W";
@@ -40,8 +40,8 @@ static GameSaveData create_test_party() {
     save.party[1].stats.max_hp = 220;
     save.party[1].stats.mp[4] = 4; // Tier 5 MP
     save.party[1].spells[4][0] = 38; // WARP
-    save.party[1].weapons[0] = 33; // Mage Staff
-    save.party[1].armors[0] = 34;  // White Shirt (INV2)
+    save.party[1].weapons[0] = 30; // Mage Staff (ROM 30)
+    save.party[1].armors[0] = 14;  // White Shirt (ROM 14, INV2)
 
     // Hero 2: White Wizard with EXIT (Tier 6)
     save.party[2].name = "WHT.W";
@@ -51,7 +51,7 @@ static GameSaveData create_test_party() {
     save.party[2].stats.max_hp = 200;
     save.party[2].stats.mp[5] = 3; // Tier 6 MP
     save.party[2].spells[5][0] = 41; // EXIT
-    save.party[2].weapons[0] = 38; // Bane Sword
+    save.party[2].weapons[0] = 36; // Bane Sword (ROM 36)
 
     // Hero 3: Black Wizard with Thor Hammer
     save.party[3].name = "BLK.W";
@@ -59,8 +59,8 @@ static GameSaveData create_test_party() {
     save.party[3].level = 15;
     save.party[3].stats.hp = 150;
     save.party[3].stats.max_hp = 180;
-    save.party[3].weapons[0] = 37; // Thor Hammer
-    save.party[3].armors[0] = 35;  // Black Shirt (ICE2)
+    save.party[3].weapons[0] = 35; // Thor Hammer (ROM 35)
+    save.party[3].armors[0] = 15;  // Black Shirt (ROM 15, ICE2)
 
     save.consumables.heal_potions = 5;
     save.consumables.pure_potions = 2;
@@ -196,27 +196,27 @@ int main() {
 
         // 4A: Heal Staff Invocation (HEAL -> Party HP recovery)
         uint16_t prev_hp = save.party[0].stats.hp;
-        battle.execute_item_use(0, 100 + 32 /* Heal Staff */, 0, save, &audio);
+        battle.execute_item_use(0, 100 + 29 /* Heal Staff */, 0, save, &audio);
         FF1_ASSERT(save.party[0].stats.hp > prev_hp && "Heal Staff did not restore HP");
-        FF1_ASSERT(save.party[0].weapons[0] == 32 && "Heal Staff must not be consumed");
+        FF1_ASSERT(save.party[0].weapons[0] == 29 && "Heal Staff must not be consumed");
 
         // 4B: Defense Sword Invocation (RUSE -> Caster Evade +80 in battle buffer)
         uint8_t prev_evade = save.party[0].stats.evade;
-        battle.execute_item_use(0, 100 + 34 /* Defense Sword */, 0, save, &audio);
+        battle.execute_item_use(0, 100 + 31 /* Defense Sword */, 0, save, &audio);
         FF1_ASSERT(battle.get_hero_buffs(0).evade == 80 && "Defense Sword did not increase in-battle Evade by +80");
         FF1_ASSERT(save.party[0].stats.evade == prev_evade && "Defense Sword must not permanently mutate save evade");
-        FF1_ASSERT(save.party[0].weapons[1] == 34 && "Defense Sword must not be consumed");
+        FF1_ASSERT(save.party[0].weapons[1] == 31 && "Defense Sword must not be consumed");
 
         // 4C: Mage Staff Invocation (FIR2 -> All enemies damage)
-        battle.execute_item_use(1, 100 + 33 /* Mage Staff */, 0, save, &audio);
+        battle.execute_item_use(1, 100 + 30 /* Mage Staff */, 0, save, &audio);
         FF1_ASSERT(save.party[1].stats.mp[4] == 4 && "Item cast must cost 0 MP");
 
         // 4D: Thor Hammer Invocation (LIT2 -> All enemies damage)
-        battle.execute_item_use(3, 100 + 37 /* Thor Hammer */, 0, save, &audio);
+        battle.execute_item_use(3, 100 + 35 /* Thor Hammer */, 0, save, &audio);
 
-        // 4E: White Robe Invocation (INV2 -> Party Evade +40 in battle buffer)
+        // 4E: White Shirt Invocation (INV2 -> Party Evade +40 in battle buffer)
         uint8_t prev_evade1 = save.party[1].stats.evade;
-        battle.execute_item_use(1, 200 + 34 /* White Shirt */, 0, save, &audio);
+        battle.execute_item_use(1, 200 + 14 /* White Shirt */, 0, save, &audio);
         FF1_ASSERT(battle.get_hero_buffs(1).evade == 40 && "White Shirt did not increase party in-battle Evade by +40");
         FF1_ASSERT(save.party[1].stats.evade == prev_evade1 && "White Shirt must not permanently mutate save evade");
 
@@ -224,7 +224,7 @@ int main() {
         save.party[0].status_ailments |= Status::SILENCE;
         uint8_t silenced_evade = save.party[0].stats.evade;
         int silenced_buff_evade = battle.get_hero_buffs(0).evade;
-        battle.execute_item_use(0, 100 + 34 /* Defense Sword */, 0, save, &audio);
+        battle.execute_item_use(0, 100 + 31 /* Defense Sword */, 0, save, &audio);
         FF1_ASSERT(battle.get_hero_buffs(0).evade == silenced_buff_evade && save.party[0].stats.evade == silenced_evade && "Silenced hero must not be able to invoke magic item");
 
         std::cout << "  -> SUCCESS: All equipment magic invocations verified with authentic effects, 0 MP cost, infinite reuse, and silence check." << std::endl;

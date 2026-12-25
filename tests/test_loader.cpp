@@ -980,9 +980,8 @@ int main(int argc, char* argv[]) {
     save_data.player_x = 8; save_data.player_y = 9;
     map_engine.set_player_facing(ff1::Direction::UP);
     map_engine.check_interaction(save_data, q_msg, q_shop, q_battle);
-    FF1_ASSERT(save_data.party[0].weapons[0] == 38); // Masamune
+    FF1_ASSERT(save_data.party[0].weapons[0] == 39); // Masamune (authentic ROM index 39)
     FF1_ASSERT(save_data.key_items_and_flags[ff1::QuestFlag::MASAMUNE_OBTAINED] == 1);
-    // Authentic NES ROM weapon index 39 is Masamune (dmg 56, hit 50); index 38 in 0C_8000_weapondata.bin is Excalibur (dmg 45, hit 35), while quest_engine stores slot ID 38.
     const auto& masamune = loader.get_weapon(39);
     FF1_ASSERT(masamune.damage == 56);
     FF1_ASSERT(masamune.hit_rate == 50);

@@ -51,26 +51,28 @@ std::vector<std::string> wrap_text(const std::string& text, size_t max_chars) {
     return lines;
 }
 
+// Authentic NES ROM weapon order (0x1C..0x43, verified against bank_0A.dat $B700)
 static const char* lut_WeaponNames[40] = {
-    "NUNCHUCK", "SMALL KNIFE", "WOODEN STAFF", "RAPIER", "IRON HAMMER",
-    "SHORT SWORD", "HAND AXE", "SCIMITAR", "IRON STAFF", "LARGE DAGGER",
-    "IRON SWORD", "IRON NUNCHUCK", "BROADSWORD", "BATTLE AXE", "LONG SWORD",
-    "GREAT AXE", "FALCHION", "SILVER KNIFE", "SILVER SWORD", "SILVER HAMMER",
-    "SILVER AXE", "FLAME SWORD", "ICE SWORD", "DRAGON SWORD", "GIANT SWORD",
-    "SUN SWORD", "CORAL SWORD", "WERE SWORD", "RUNE SWORD", "POWER STAFF",
-    "WIZARD STAFF", "LIGHT AXE", "HEAL STAFF", "MAGE STAFF", "DEFENSE",
-    "VORPAL", "CATCLAW", "THOR HAMMER", "BANE SWORD", "EXCALIBUR"
+    "WOODEN NUNCHUCK", "SMALL KNIFE", "WOODEN STAFF", "RAPIER", "IRON HAMMER",
+    "SHORT SWORD", "HAND AXE", "SCIMITAR", "IRON NUNCHUCK", "LARGE KNIFE",
+    "IRON STAFF", "SABRE", "LONG SWORD", "GREAT AXE", "FALCHION",
+    "SILVER KNIFE", "SILVER SWORD", "SILVER HAMMER", "SILVER AXE", "FLAME SWORD",
+    "ICE SWORD", "DRAGON SWORD", "GIANT SWORD", "SUN SWORD", "CORAL SWORD",
+    "WERE SWORD", "RUNE SWORD", "POWER STAFF", "LIGHT AXE", "HEAL STAFF",
+    "MAGE STAFF", "DEFENSE", "WIZARD STAFF", "VORPAL", "CATCLAW",
+    "THOR HAMMER", "BANE SWORD", "KATANA", "EXCALIBUR", "MASAMUNE"
 };
 
+// Authentic NES ROM armor order (0x44..0x6B, verified against bank_0A.dat $B700)
 static const char* lut_ArmorNames[40] = {
     "CLOTH", "WOODEN ARMOR", "CHAIN ARMOR", "IRON ARMOR", "STEEL ARMOR",
     "SILVER ARMOR", "FLAME ARMOR", "ICE ARMOR", "OPAL ARMOR", "DRAGON ARMOR",
-    "COPPER GAUNTLET", "IRON GAUNTLET", "SILVER GAUNTLET", "ZEUS GAUNTLET", "POWER GAUNTLET",
-    "OPAL GAUNTLET", "HEAL GAUNTLET", "WOODEN SHIELD", "IRON SHIELD", "SILVER SHIELD",
-    "FLAME SHIELD", "ICE SHIELD", "OPAL SHIELD", "AEGIS SHIELD", "BUCKLER",
-    "PROCAPE", "CAP", "WOODEN HELMET", "IRON HELMET", "SILVER HELMET",
-    "OPAL HELMET", "RIBBON", "HEAL HELMET", "PRORING", "WHITE SHIRT",
-    "BLACK SHIRT", "GOLDEN ARMOR", "MYSTIC SHIELD", "AEGIS CAPE", "HERO GAUNTLET"
+    "COPPER BRACELET", "SILVER BRACELET", "GOLD BRACELET", "OPAL BRACELET", "WHITE SHIRT",
+    "BLACK SHIRT", "WOODEN SHIELD", "IRON SHIELD", "SILVER SHIELD", "FLAME SHIELD",
+    "ICE SHIELD", "OPAL SHIELD", "AEGIS SHIELD", "BUCKLER", "PROCAPE",
+    "CAP", "WOODEN HELMET", "IRON HELMET", "SILVER HELMET", "OPAL HELMET",
+    "HEAL HELMET", "RIBBON", "GLOVES", "COPPER GAUNTLET", "IRON GAUNTLET",
+    "SILVER GAUNTLET", "ZEUS GAUNTLET", "POWER GAUNTLET", "OPAL GAUNTLET", "PRORING"
 };
 
 static const char* lut_SpellNames[64] = {
@@ -429,13 +431,13 @@ std::string get_consumable_description(uint8_t item_id) {
 // ---------------------------------------------------------------------------
 static const char* lut_WeaponTypes[40] = {
     "NUNCHUCK","KNIFE","STAFF","RAPIER","HAMMER",     // 0-4
-    "SWORD","AXE","SCIMITAR","STAFF","DAGGER",        // 5-9
-    "SWORD","NUNCHUCK","SWORD","AXE","SWORD",         // 10-14
-    "AXE","SWORD","KNIFE","SWORD","HAMMER",           // 15-19
-    "AXE","SWORD","SWORD","SWORD","SWORD",            // 20-24
-    "SWORD","SWORD","SWORD","SWORD","STAFF",          // 25-29
-    "STAFF","AXE","STAFF","STAFF","SWORD",            // 30-34
-    "SWORD","CLAW","HAMMER","SWORD","SWORD"           // 35-39
+    "SWORD","AXE","SCIMITAR","NUNCHUCK","KNIFE",      // 5-9
+    "STAFF","SWORD","SWORD","AXE","SWORD",            // 10-14
+    "KNIFE","SWORD","HAMMER","AXE","SWORD",           // 15-19
+    "SWORD","SWORD","SWORD","SWORD","SWORD",          // 20-24
+    "SWORD","SWORD","STAFF","AXE","STAFF",            // 25-29
+    "STAFF","SWORD","STAFF","SWORD","CLAW",           // 30-34
+    "HAMMER","SWORD","KATANA","SWORD","SWORD"         // 35-39
 };
 
 std::string get_weapon_type_str(uint8_t weapon_id) {
@@ -445,17 +447,19 @@ std::string get_weapon_type_str(uint8_t weapon_id) {
 }
 
 // ---------------------------------------------------------------------------
-// Armor type strings (Body, Shield, Helm, Gauntlet, Robe)
+// Armor type strings (authentic NES ROM 0x44..0x6B order)
 // ---------------------------------------------------------------------------
 static const char* lut_ArmorTypes[40] = {
     "ARMOR","ARMOR","ARMOR","ARMOR","ARMOR",          // 0-4  (cloth to steel)
     "ARMOR","ARMOR","ARMOR","ARMOR","ARMOR",          // 5-9  (silver to dragon)
-    "GAUNTLET","GAUNTLET","GAUNTLET","GAUNTLET","GAUNTLET", // 10-14
-    "GAUNTLET","GAUNTLET","SHIELD","SHIELD","SHIELD", // 15-19
-    "SHIELD","SHIELD","SHIELD","SHIELD","SHIELD",     // 20-24
-    "ROBE","HELM","HELM","HELM","HELM",               // 25-29
-    "HELM","HELM","HELM","RING","SHIRT",              // 30-34
-    "SHIRT","ARMOR","SHIELD","ROBE","GAUNTLET"        // 35-39
+    "BRACELET","BRACELET","BRACELET","BRACELET",      // 10-13
+    "SHIRT","SHIRT",                                  // 14-15
+    "SHIELD","SHIELD","SHIELD","SHIELD","SHIELD",     // 16-20
+    "SHIELD","SHIELD","SHIELD","CAPE",                // 21-24
+    "HELM","HELM","HELM","HELM","HELM",               // 25-29
+    "HELM","RIBBON",                                  // 30-31
+    "GLOVES","GAUNTLET","GAUNTLET","GAUNTLET",        // 32-35
+    "GAUNTLET","GAUNTLET","GAUNTLET","RING"           // 36-39
 };
 
 std::string get_armor_type_str(uint8_t armor_id) {
@@ -468,46 +472,46 @@ std::string get_armor_type_str(uint8_t armor_id) {
 // Weapon descriptions (brief, ≤2 wrap_text lines at 28 chars)
 // ---------------------------------------------------------------------------
 static const char* lut_WeaponDescriptions[40] = {
-    "A light combat staff.",                          // 0 NUNCHUCK
-    "A short blade for quick strikes.",               // 1 SMALL KNIFE
+    "A light wooden nunchuck.",                       // 0 WOODEN NUNCHUCK
+    "A short blade for quick hits.",                  // 1 SMALL KNIFE
     "A basic wooden fighting staff.",                 // 2 WOODEN STAFF
     "A swift fencing blade.",                         // 3 RAPIER
     "A blunt iron striking hammer.",                  // 4 IRON HAMMER
     "A short iron sword.",                            // 5 SHORT SWORD
     "A balanced throwing axe.",                       // 6 HAND AXE
     "A curved single-edged blade.",                   // 7 SCIMITAR
-    "A reinforced iron staff.",                       // 8 IRON STAFF
-    "A long iron fighting dagger.",                   // 9 LARGE DAGGER
-    "A solid iron longsword.",                        // 10 IRON SWORD
-    "A weighted iron nunchuck.",                      // 11 IRON NUNCHUCK
-    "A heavy double-edged sword.",                    // 12 BROADSWORD
-    "A large heavy battle axe.",                      // 13 BATTLE AXE
-    "A well-balanced long sword.",                    // 14 LONG SWORD
-    "An enormous two-handed axe.",                    // 15 GREAT AXE
-    "A light curved sabre blade.",                    // 16 FALCHION
-    "A sharp silver-tipped knife.",                   // 17 SILVER KNIFE
-    "A sword of purified silver.",                    // 18 SILVER SWORD
-    "A silver-headed war hammer.",                    // 19 SILVER HAMMER
-    "A silver-bladed battle axe.",                    // 20 SILVER AXE
-    "A blade imbued with fire.",                      // 21 FLAME SWORD
-    "A blade sheathed in ice.",                       // 22 ICE SWORD
-    "Effective against dragons.",                     // 23 DRAGON SWORD
-    "Effective against giants.",                      // 24 GIANT SWORD
-    "A blade blessed by light.",                      // 25 SUN SWORD
-    "Effective against water foes.",                  // 26 CORAL SWORD
-    "Effective against werecreatures.",               // 27 WERE SWORD
-    "A blade that casts Slow.",                       // 28 RUNE SWORD
-    "A staff that boosts magic power.",               // 29 POWER STAFF
-    "A staff favored by wizards.",                    // 30 WIZARD STAFF
-    "An axe blessed with holy light.",                // 31 LIGHT AXE
-    "A staff that casts Cure.",                       // 32 HEAL STAFF
-    "A staff that casts Fire.",                       // 33 MAGE STAFF
-    "A blade that casts Safe.",                       // 34 DEFENSE
-    "A blade that instantly kills.",                  // 35 VORPAL
-    "Sharp claws of a master thief.",                 // 36 CATCLAW
-    "Thor's legendary thunder hammer.",               // 37 THOR HAMMER
-    "A cursed blade that casts Bane.",                // 38 BANE SWORD
-    "The legendary holy sword."                       // 39 EXCALIBUR
+    "A weighted iron nunchuck.",                      // 8 IRON NUNCHUCK
+    "A long iron fighting knife.",                    // 9 LARGE KNIFE
+    "A reinforced iron staff.",                       // 10 IRON STAFF
+    "A light curved sabre blade.",                    // 11 SABRE
+    "A well-balanced long sword.",                    // 12 LONG SWORD
+    "An enormous two-handed axe.",                    // 13 GREAT AXE
+    "A broad curving falchion.",                      // 14 FALCHION
+    "A sharp silver-tipped knife.",                   // 15 SILVER KNIFE
+    "A sword of purified silver.",                    // 16 SILVER SWORD
+    "A silver-headed war hammer.",                    // 17 SILVER HAMMER
+    "A silver-bladed battle axe.",                    // 18 SILVER AXE
+    "A blade imbued with fire.",                      // 19 FLAME SWORD
+    "A blade sheathed in ice.",                       // 20 ICE SWORD
+    "Effective against dragons.",                     // 21 DRAGON SWORD
+    "Effective against giants.",                      // 22 GIANT SWORD
+    "Effective against undead.",                      // 23 SUN SWORD
+    "Effective against sea foes.",                    // 24 CORAL SWORD
+    "Effective against beasts.",                      // 25 WERE SWORD
+    "Effective against magic foes.",                  // 26 RUNE SWORD
+    "A heavy enchanted staff.",                       // 27 POWER STAFF
+    "Blessed axe that casts HRM2.",                   // 28 LIGHT AXE
+    "A staff that casts HEAL.",                       // 29 HEAL STAFF
+    "A staff that casts FIR2.",                       // 30 MAGE STAFF
+    "A blade that casts RUSE.",                       // 31 DEFENSE
+    "A staff that casts CONF.",                       // 32 WIZARD STAFF
+    "A razor-sharp vorpal blade.",                    // 33 VORPAL
+    "Sharp claws for high speed.",                    // 34 CATCLAW
+    "Thunder hammer, casts LIT2.",                    // 35 THOR HAMMER
+    "Cursed blade that casts BANE.",                  // 36 BANE SWORD
+    "A finely forged curved blade.",                  // 37 KATANA
+    "The legendary holy sword.",                      // 38 EXCALIBUR
+    "The supreme legendary blade."                    // 39 MASAMUNE
 };
 
 std::string get_weapon_description(uint8_t weapon_id) {
@@ -530,36 +534,36 @@ static const char* lut_ArmorDescriptions[40] = {
     "Reduces ice damage taken.",                      // 7 ICE ARMOR
     "Precious opal-inlaid armor.",                    // 8 OPAL ARMOR
     "Scales from a great dragon.",                    // 9 DRAGON ARMOR
-    "Basic copper hand guard.",                       // 10 COPPER GAUNTLET
-    "Solid iron gauntlets.",                          // 11 IRON GAUNTLET
-    "Silver alloy gauntlets.",                        // 12 SILVER GAUNTLET
-    "Casts Lit2 in battle.",                          // 13 ZEUS GAUNTLET
-    "Raises strength by 4.",                          // 14 POWER GAUNTLET
-    "Precious opal-inlaid gauntlets.",                // 15 OPAL GAUNTLET
-    "Casts Cure in battle.",                          // 16 HEAL GAUNTLET
-    "A basic round wooden shield.",                   // 17 WOODEN SHIELD
-    "A sturdy iron round shield.",                    // 18 IRON SHIELD
-    "A polished silver shield.",                      // 19 SILVER SHIELD
-    "Reduces fire damage taken.",                     // 20 FLAME SHIELD
-    "Reduces ice damage taken.",                      // 21 ICE SHIELD
-    "Precious opal-inlaid shield.",                   // 22 OPAL SHIELD
-    "Casts Fast on the bearer.",                      // 23 AEGIS SHIELD
-    "A light leather buckler.",                       // 24 BUCKLER
-    "A protective traveler's cape.",                  // 25 PROCAPE
-    "A simple padded cap.",                           // 26 CAP
-    "A carved wooden helmet.",                        // 27 WOODEN HELMET
-    "A standard iron helmet.",                        // 28 IRON HELMET
-    "A gleaming silver helmet.",                      // 29 SILVER HELMET
-    "Precious opal-inlaid helmet.",                   // 30 OPAL HELMET
+    "Light copper wrist bracelet.",                   // 10 COPPER BRACELET
+    "Polished silver bracelet.",                      // 11 SILVER BRACELET
+    "Sturdy golden wrist bracelet.",                  // 12 GOLD BRACELET
+    "Precious opal wrist bracelet.",                  // 13 OPAL BRACELET
+    "White robe that casts INV2.",                    // 14 WHITE SHIRT
+    "Black robe that casts ICE2.",                    // 15 BLACK SHIRT
+    "A basic round wooden shield.",                   // 16 WOODEN SHIELD
+    "A sturdy iron round shield.",                    // 17 IRON SHIELD
+    "A polished silver shield.",                      // 18 SILVER SHIELD
+    "Reduces fire damage taken.",                     // 19 FLAME SHIELD
+    "Reduces ice damage taken.",                      // 20 ICE SHIELD
+    "Precious opal-inlaid shield.",                   // 21 OPAL SHIELD
+    "Shield that resists ailments.",                  // 22 AEGIS SHIELD
+    "A light leather buckler.",                       // 23 BUCKLER
+    "A protective traveler's cape.",                  // 24 PROCAPE
+    "A simple padded cap.",                           // 25 CAP
+    "A carved wooden helmet.",                        // 26 WOODEN HELMET
+    "A standard iron helmet.",                        // 27 IRON HELMET
+    "A gleaming silver helmet.",                      // 28 SILVER HELMET
+    "Precious opal-inlaid helmet.",                   // 29 OPAL HELMET
+    "A helmet that casts HEAL.",                      // 30 HEAL HELMET
     "Protects from all ailments.",                    // 31 RIBBON
-    "Casts Cure when worn.",                          // 32 HEAL HELMET
-    "Raises agility for the wearer.",                 // 33 PRORING
-    "A blessed white mage's robe.",                   // 34 WHITE SHIRT
-    "A cursed black mage's robe.",                    // 35 BLACK SHIRT
-    "Legendary gold-threaded armor.",                 // 36 GOLDEN ARMOR
-    "A shield of pure mystic energy.",                // 37 MYSTIC SHIELD
-    "A cape woven from aegis thread.",                // 38 AEGIS CAPE
-    "Gauntlets worn by true heroes."                  // 39 HERO GAUNTLET
+    "Light protective leather gloves.",               // 32 GLOVES
+    "Basic copper hand guard.",                       // 33 COPPER GAUNTLET
+    "Solid iron gauntlets.",                          // 34 IRON GAUNTLET
+    "Silver alloy gauntlets.",                        // 35 SILVER GAUNTLET
+    "Gauntlets that cast LIT2.",                      // 36 ZEUS GAUNTLET
+    "Gauntlets that cast SABR.",                      // 37 POWER GAUNTLET
+    "Precious opal-inlaid gauntlets.",                // 38 OPAL GAUNTLET
+    "Ring that blocks instant KO."                    // 39 PRORING
 };
 
 std::string get_armor_description(uint8_t armor_id) {
@@ -568,25 +572,25 @@ std::string get_armor_description(uint8_t armor_id) {
     return "Unknown armor.";
 }
 
+// Authentic NES ROM weapon spell_cast table (0C_8000_weapondata.bin byte +3 minus 1)
 uint8_t get_weapon_cast_spell(uint8_t w) {
-    if (w == 25) return 1;  // SUN SWORD -> HARM
-    if (w == 30) return 30; // WIZARD STAFF -> CONF
-    if (w == 31) return 17; // LIGHT AXE -> HRM2
-    if (w == 32) return 19; // HEAL STAFF -> HEAL
-    if (w == 33) return 20; // MAGE STAFF -> FIR2
-    if (w == 34) return 3;  // DEFENSE -> RUSE
-    if (w == 37) return 22; // THOR HAMMER -> LIT2
-    if (w == 38) return 37; // BANE SWORD -> BANE
+    if (w == 28) return 17; // LIGHT AXE -> HRM2
+    if (w == 29) return 19; // HEAL STAFF -> HEAL
+    if (w == 30) return 20; // MAGE STAFF -> FIR2
+    if (w == 31) return 3;  // DEFENSE -> RUSE
+    if (w == 32) return 30; // WIZARD STAFF -> CONF
+    if (w == 35) return 22; // THOR HAMMER -> LIT2
+    if (w == 36) return 37; // BANE SWORD -> BANE
     return 0xFF;
 }
 
+// Authentic NES ROM armor spell_cast table (0C_8140_armordata.bin byte +3 minus 1)
 uint8_t get_armor_cast_spell(uint8_t a) {
-    if (a == 13) return 22; // ZEUS GAUNTLET -> LIT2
-    if (a == 14) return 54; // POWER GAUNTLET -> SABR
-    if (a == 16) return 19; // HEAL GAUNTLET -> HEAL
-    if (a == 32) return 19; // HEAL HELMET -> HEAL
-    if (a == 34) return 43; // WHITE SHIRT -> INV2
-    if (a == 35) return 31; // BLACK SHIRT -> ICE2
+    if (a == 14) return 43; // WHITE SHIRT -> INV2
+    if (a == 15) return 31; // BLACK SHIRT -> ICE2
+    if (a == 30) return 19; // HEAL HELMET -> HEAL
+    if (a == 36) return 22; // ZEUS GAUNTLET -> LIT2
+    if (a == 37) return 54; // POWER GAUNTLET -> SABR
     return 0xFF;
 }
 

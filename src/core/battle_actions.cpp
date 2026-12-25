@@ -349,24 +349,18 @@ void BattleEngine::execute_item_use(size_t actor_idx, uint8_t item_id, size_t ta
     uint8_t raw_weapon_id = (item_id >= 100 && item_id < 200) ? (item_id - 100) : item_id;
     uint8_t raw_armor_id = (item_id >= 200) ? (item_id - 200) : item_id;
     if (item_id < 200) {
-        if (raw_weapon_id == 25) { cast_spell_id = 1;  item_name = "SUN SWORD"; }         // HARM
-        else if (raw_weapon_id == 30) { cast_spell_id = 30; item_name = "WIZARD STAFF"; } // CONF
-        else if (raw_weapon_id == 31) { cast_spell_id = 17; item_name = "LIGHT AXE"; }    // HRM2
-        else if (raw_weapon_id == 32) { cast_spell_id = 19; item_name = "HEAL STAFF"; }   // HEAL
-        else if (raw_weapon_id == 33) { cast_spell_id = 20; item_name = "MAGE STAFF"; }   // FIR2
-        else if (raw_weapon_id == 34) { cast_spell_id = 3;  item_name = "DEFENSE"; }      // RUSE
-        else if (raw_weapon_id == 37) { cast_spell_id = 22; item_name = "THOR HAMMER"; }  // LIT2
-        else if (raw_weapon_id == 38) { cast_spell_id = 37; item_name = "BANE SWORD"; }   // BANE
+        cast_spell_id = data_utils::get_weapon_cast_spell(raw_weapon_id);
+        if (cast_spell_id != 0xFF) {
+            item_name = data_utils::get_weapon_name(raw_weapon_id);
+        }
     }
 
     // Check armors (item_id offset >= 200, or raw < 100 only if no weapon matched)
     if (item_id >= 200 || (item_id < 100 && cast_spell_id == 0xFF)) {
-        if (raw_armor_id == 13) { cast_spell_id = 22; item_name = "ZEUS GAUNTLET"; }      // LIT2
-        else if (raw_armor_id == 14) { cast_spell_id = 54; item_name = "POWER GAUNTLET"; } // SABR
-        else if (raw_armor_id == 16) { cast_spell_id = 19; item_name = "HEAL GAUNTLET"; }  // HEAL
-        else if (raw_armor_id == 32) { cast_spell_id = 19; item_name = "HEAL HELMET"; }    // HEAL
-        else if (raw_armor_id == 34) { cast_spell_id = 43; item_name = "WHITE SHIRT"; }    // INV2
-        else if (raw_armor_id == 35) { cast_spell_id = 31; item_name = "BLACK SHIRT"; }    // ICE2
+        cast_spell_id = data_utils::get_armor_cast_spell(raw_armor_id);
+        if (cast_spell_id != 0xFF) {
+            item_name = data_utils::get_armor_name(raw_armor_id);
+        }
     }
 
     if (cast_spell_id != 0xFF) {

@@ -219,7 +219,7 @@ void MapEngine::setup_map_npcs(uint8_t map_id, const GameSaveData* save) {
         add_or_update_npc(garland_chaos);
 
         MapChest masamune_chest;
-        masamune_chest.x = 8; masamune_chest.y = 8; masamune_chest.chest_id = 30; masamune_chest.item_or_gp = 0; masamune_chest.value = 38; // Masamune
+        masamune_chest.x = 8; masamune_chest.y = 8; masamune_chest.chest_id = 30; masamune_chest.item_or_gp = 0; masamune_chest.value = 39; // Masamune (ROM index 39)
         chests_.push_back(masamune_chest);
     }
 

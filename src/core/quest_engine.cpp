@@ -176,7 +176,7 @@ bool QuestEngine::check_npc_interaction(MapNPC& npc, GameSaveData& save_data, co
             } else if (save_data.key_items_and_flags[static_cast<size_t>(KeyItem::ADAMANT)] != 0) {
                 save_data.key_items_and_flags[static_cast<size_t>(KeyItem::ADAMANT)] = 0;
                 save_data.key_items_and_flags[QuestFlag::EXCALIBUR_FORGED] = 1;
-                save_data.party[0].weapons[0] = 39; // Excalibur
+                save_data.party[0].weapons[0] = 38; // Excalibur (authentic ROM index 38)
                 chosen_str = tmp2;
             } else {
                 chosen_str = tmp1;
@@ -422,10 +422,10 @@ bool QuestEngine::check_chest_interaction_impl(MapChest& chest, GameSaveData& sa
     save_data.game_flags[chest.chest_id] |= GameSaveData::GMFLG_TCOPEN;
 
     bool masamune_hit = (loader != nullptr)
-        ? (chest.chest_id == 30 && chest.value == 38 && chest.item_or_gp == 0)
+        ? (chest.chest_id == 30 && chest.value == 39 && chest.item_or_gp == 0)
         : (chest.chest_id == 30);
     if (masamune_hit) {
-        save_data.party[0].weapons[0] = 38; // Masamune
+        save_data.party[0].weapons[0] = 39; // Masamune (authentic ROM index 39)
         save_data.key_items_and_flags[QuestFlag::MASAMUNE_OBTAINED] = 1;
         out_message = "Opened chest! Found the legendary MASAMUNE!";
         return true;

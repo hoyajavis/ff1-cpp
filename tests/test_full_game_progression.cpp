@@ -257,7 +257,7 @@ int main() {
         FF1_ASSERT(ok);
         FF1_ASSERT(save.key_items_and_flags[static_cast<size_t>(KeyItem::ADAMANT)] == 0);
         FF1_ASSERT(save.key_items_and_flags[QuestFlag::EXCALIBUR_FORGED] == 1);
-        FF1_ASSERT(save.party[0].weapons[0] == 39 && "Excalibur forged for Warrior!");
+        FF1_ASSERT(save.party[0].weapons[0] == 38 && "Excalibur forged for Warrior!");
 
         std::cout << "  -> SUCCESS: TNT recovered, Canal demolished, Excalibur forged by Smyth." << std::endl;
     }
@@ -584,7 +584,7 @@ int main() {
         [[maybe_unused]] bool ok = QuestEngine::check_chest_interaction(masamune_chest, save, msg);
         FF1_ASSERT(ok);
         FF1_ASSERT(save.key_items_and_flags[QuestFlag::MASAMUNE_OBTAINED] == 1);
-        FF1_ASSERT(save.party[0].weapons[0] == 38 && "Masamune equipped on party leader!");
+        FF1_ASSERT(save.party[0].weapons[0] == 39 && "Masamune equipped on party leader!");
 
         // 7. ToF Past 5F Garland's Throne / Final Boss CHAOS (Map 59, x=16, y=16)
         save.player_x = 16;
@@ -639,7 +639,7 @@ int main() {
 
         FF1_ASSERT(loaded_save.orbs_lit[0] && loaded_save.orbs_lit[1] && loaded_save.orbs_lit[2] && loaded_save.orbs_lit[3]);
         FF1_ASSERT(loaded_save.party[0].char_class == ClassType::KNIGHT);
-        FF1_ASSERT(loaded_save.party[0].weapons[0] == 38 && "Masamune preserved across save/load");
+        FF1_ASSERT(loaded_save.party[0].weapons[0] == 39 && "Masamune preserved across save/load");
         FF1_ASSERT(loaded_save.airship_visible && loaded_save.ship_visible && loaded_save.has_canoe);
 
         std::remove(test_save_path.c_str());
