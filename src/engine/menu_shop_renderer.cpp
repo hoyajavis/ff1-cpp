@@ -336,8 +336,14 @@ void MenuRenderer::draw_shop(PixelSurface& surface, const MenuEngine& menu, cons
                 }
             }
         }
-    } else {
-        // Wrap dialogue text into 14-char lines
+    } else if (mode != ShopMode::BUY_DIRECT_EQUIP_CONFIRM &&
+               mode != ShopMode::CLINIC_CONFIRM &&
+               !(mode == ShopMode::BUY_CONFIRM && shop.type == ShopType::ITEM) &&
+               !(mode == ShopMode::SELL_CONFIRM && shop.type == ShopType::ITEM) &&
+               mode != ShopMode::SPELL_ASSIGN_SELECT_HERO &&
+               mode != ShopMode::SPELL_ASSIGN_SELECT_SLOT &&
+               mode != ShopMode::SPELL_ASSIGN_SELECT_COPY) {
+        // Wrap dialogue text into 14-char lines (only for modes without a custom header panel)
         auto dlg_lines = data_utils::wrap_text(dlg, 14);
         for (size_t i = 0; i < dlg_lines.size() && i < 4; ++i) {
             Font::draw_string(surface, 18, 12 + static_cast<int>(i), dlg_lines[i]);

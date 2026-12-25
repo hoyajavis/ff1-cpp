@@ -86,26 +86,26 @@ void IntroRenderer::draw_preset_selection(PixelSurface& surface, const IntroEngi
     // 0: Modern Enhanced
     Font::draw_string(surface, 3, 5, (cur == 0 ? "> MODERN ENHANCED" : "  MODERN ENHANCED"));
     Font::draw_string(surface, 5, 6, "Pacing, bulk buy, dash,");
-    Font::draw_string(surface, 5, 7, "smart retarget, bugs fixed");
+    Font::draw_string(surface, 5, 7, "retarget, spell fixes");
 
     // 1: Purist 1987 NES
     Font::draw_string(surface, 3, 9, (cur == 1 ? "> PURIST 1987 NES" : "  PURIST 1987 NES"));
-    Font::draw_string(surface, 5, 10, "100% authentic NES mechanics");
-    Font::draw_string(surface, 5, 11, "Ineffective, 1x speed, bugs");
+    Font::draw_string(surface, 5, 10, "Authentic NES mechanics");
+    Font::draw_string(surface, 5, 11, "Ineffective, 1x, bugs");
 
     // 2: Fast-Forward
     Font::draw_string(surface, 3, 13, (cur == 2 ? "> FAST-FORWARD / ACCEL" : "  FAST-FORWARD / ACCEL"));
-    Font::draw_string(surface, 5, 14, "Accelerated grinding & runs");
-    Font::draw_string(surface, 5, 15, "Turbo, auto-repeat, triage");
+    Font::draw_string(surface, 5, 14, "Faster grinding & runs");
+    Font::draw_string(surface, 5, 15, "Turbo, repeat, triage");
 
     // 3: Custom...
     Font::draw_string(surface, 3, 17, (cur == 3 ? "> CUSTOM..." : "  CUSTOM..."));
-    Font::draw_string(surface, 5, 18, "Fine-tune individual flags");
+    Font::draw_string(surface, 5, 18, "Fine-tune each setting");
 
     // Help text at bottom
     if (intro.is_startup_wizard()) {
         Font::draw_string(surface, 4, 22, "CONFIRM: Save & Continue");
-        Font::draw_string(surface, 4, 24, "Tip: Change anytime in Menu");
+        Font::draw_string(surface, 4, 24, "Tip: Change in Field Menu");
     } else {
         Font::draw_string(surface, 4, 22, "CONFIRM: Select Preset");
         Font::draw_string(surface, 4, 24, "CANCEL: Back to Title");
@@ -121,32 +121,43 @@ void IntroRenderer::draw_custom_config(PixelSurface& surface, const IntroEngine&
     ConfigTab tab = intro.get_custom_tab();
     uint8_t cur = intro.get_custom_cursor();
 
-    // Draw Tab Bar at row 4
-    std::string tab_str = " ";
-    tab_str += (tab == ConfigTab::DISPLAY)  ? ">[DISPLAY]< " : " [DISPLAY]  ";
-    tab_str += (tab == ConfigTab::AUDIO)    ? ">[AUDIO]< "   : " [AUDIO]    ";
-    tab_str += (tab == ConfigTab::GAMEPLAY) ? ">[GAME]< "    : " [GAME]     ";
-    tab_str += (tab == ConfigTab::QOL_UI)   ? ">[QOL]<"      : " [QOL]";
-    Font::draw_string(surface, 2, 4, tab_str);
+    // Draw Tab Bar at row 4 (inner columns 2..29, matching MenuRenderer::draw_config_menu)
+    if (tab == ConfigTab::DISPLAY) Font::draw_string(surface, 3, 4, "[DISP]", 0xFFFFD700);
+    else Font::draw_string(surface, 4, 4, "DISP", 0xFF8B949E);
 
-    auto entries = hud_widgets::build_config_entries(tab, qol, false);
+    if (tab == ConfigTab::AUDIO) Font::draw_string(surface, 10, 4, "[AUDIO]", 0xFFFFD700);
+    else Font::draw_string(surface, 11, 4, "AUDIO", 0xFF8B949E);
 
-    int y_start = (entries.size() <= 6) ? 7 : (entries.size() >= 9 ? 5 : 6);
-    int y_spacing = (entries.size() <= 6) ? 3 : 2;
+    if (tab == ConfigTab::GAMEPLAY) Font::draw_string(surface, 18, 4, "[GAME]", 0xFFFFD700);
+    else Font::draw_string(surface, 19, 4, "GAME", 0xFF8B949E);
+
+    if (tab == ConfigTab::QOL_UI) Font::draw_string(surface, 25, 4, "[QOL]", 0xFFFFD700);
+    else Font::draw_string(surface, 26, 4, "QOL", 0xFF8B949E);
+
+    Font::draw_string(surface, 2, 5, "----------------------------", 0xFF30363D);
+
+    auto entries = hud_widgets::build_config_entries(tab, qol, true);
+
+    int y_start = (entries.size() <= 6) ? 7 : (entries.size() >= 10 ? 6 : 6);
+    int y_spacing = (entries.size() <= 6) ? 3 : (entries.size() >= 10 ? 1 : 2);
 
     for (size_t i = 0; i < entries.size(); ++i) {
         int y = y_start + static_cast<int>(i) * y_spacing;
-        std::string prefix = (cur == i) ? "> " : "  ";
-        Font::draw_string(surface, 2, y, prefix + entries[i].label);
-        
-        int val_x = (entries[i].val.length() > 10) ? 17 : 24;
-        Font::draw_string(surface, val_x, y, entries[i].val);
+        if (cur == i) {
+            Font::draw_string(surface, 2, y, ">", 0xFFFFD700);
+            Font::draw_string(surface, 4, y, entries[i].label, 0xFFFFFFFF);
+            Font::draw_string(surface, 18, y, entries[i].val, 0xFFFFD700);
+        } else {
+            Font::draw_string(surface, 4, y, entries[i].label, 0xFFC9D1D9);
+            Font::draw_string(surface, 18, y, entries[i].val, 0xFF8B949E);
+        }
     }
 
     // Done button at index == entries.size()
     bool is_done = (cur == entries.size());
-    Font::draw_string(surface, 4, 25, (is_done ? "> [ DONE / START GAME ]" : "  [ DONE / START GAME ]"));
-    Font::draw_string(surface, 2, 27, "[SELECT] Tab  [A/D] Set  [START] Done");
+    Font::draw_string(surface, 7, 25, (is_done ? "> [ DONE / START ]" : "  [ DONE / START ]"),
+                      is_done ? 0xFFFFD700 : 0xFFC9D1D9);
+    Font::draw_string(surface, 2, 27, "TAB:Page A/D:Set ENTER:Done", 0xFF8B949E);
 }
 
 void IntroRenderer::draw_party_creation(PixelSurface& surface, uint64_t frame_counter, const IntroEngine& intro, const DataLoader& loader) {

@@ -114,9 +114,9 @@ std::vector<ConfigDisplayEntry> build_config_entries(ConfigTab tab, const QoLSet
         if (compact) {
             entries.push_back({"Audio Synth", (qol && qol->audio_mode == AudioMode::AUTHENTIC_CHIPTUNE) ? "[2A03 NES]" : "[VRC6 ENH]"});
             entries.push_back({"SFX Channels", (qol && qol->authentic_channel_stealing) ? "[1987 NES]" : "[POLY 8CH]"});
-            entries.push_back({"Master Vol", format_volume_slider(qol ? qol->master_volume : 100, 5)});
-            entries.push_back({"BGM Volume", format_volume_slider(qol ? qol->bgm_volume : 100, 5)});
-            entries.push_back({"SFX Volume", format_volume_slider(qol ? qol->sfx_volume : 100, 5)});
+            entries.push_back({"Master Vol", format_volume_slider(qol ? qol->master_volume : 100, 4)});
+            entries.push_back({"BGM Volume", format_volume_slider(qol ? qol->bgm_volume : 100, 4)});
+            entries.push_back({"SFX Volume", format_volume_slider(qol ? qol->sfx_volume : 100, 4)});
         } else {
             entries.push_back({"Audio Synthesis", (qol && qol->audio_mode == AudioMode::AUTHENTIC_CHIPTUNE) ? "< PURIST 2A03 >" : "< ENHANCED VRC6>"});
             entries.push_back({"SFX Channel Mode", (qol && qol->authentic_channel_stealing) ? "< PURIST 1987 >" : "< MODERN POLY >"});

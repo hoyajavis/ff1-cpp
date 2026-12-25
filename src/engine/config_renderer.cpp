@@ -56,11 +56,12 @@ void MenuRenderer::draw_config_menu(PixelSurface& surface, const MenuEngine& men
 
     if (input && input->get_active_device() == InputDevice::GAMEPAD) {
         ControllerPromptStyle style = qol ? qol->controller_prompt_style : ControllerPromptStyle::XBOX;
-        std::string footer = "[" + input->get_prompt_minimap(style) + "] Tab  [PAD] Set  [" + input->get_prompt_cancel(style) + "] Back";
-        int fx = (footer.length() <= 26) ? 3 : 2;
+        std::string footer = "[" + input->get_prompt_minimap(style) + "]Tab [PAD]Set [" + input->get_prompt_cancel(style) + "]Back";
+        int fx = (footer.length() <= 26) ? (2 + (28 - static_cast<int>(footer.length())) / 2) : 2;
+        if (footer.length() > 28) footer.resize(28);
         Font::draw_string(surface, fx, 27, footer, 0xFF8B949E);
     } else {
-        Font::draw_string(surface, 3, 27, "TAB: Page   L/R: Set   B: Back", 0xFF8B949E);
+        Font::draw_string(surface, 4, 27, "TAB:Page L/R:Set B:Back", 0xFF8B949E);
     }
 }
 
