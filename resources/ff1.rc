@@ -8,8 +8,8 @@ IDI_ICON1 ICON "ff1.ico"
 
 // Version Info
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION     1,0,0,0
-PRODUCTVERSION  1,0,0,0
+FILEVERSION     1,1,0,0
+PRODUCTVERSION  1,1,0,0
 FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
 FILEFLAGS       0x0L
 FILEOS          VOS_NT_WINDOWS32
@@ -22,12 +22,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName",      "Open Source Contributors"
             VALUE "FileDescription",  "FF1 C++ Engine (Bring-Your-Own-ROM)"
-            VALUE "FileVersion",      "1.0.0.0"
+            VALUE "FileVersion",      "1.1.0.0"
             VALUE "InternalName",     "ff1_cpp"
             VALUE "LegalCopyright",   "MIT License - Engine source code only; no game assets included."
             VALUE "OriginalFilename", "ff1_cpp.exe"
             VALUE "ProductName",      "FF1 C++ Engine"
-            VALUE "ProductVersion",   "1.0.0"
+            VALUE "ProductVersion",   "1.1.0"
         END
     END
     BLOCK "VarFileInfo"

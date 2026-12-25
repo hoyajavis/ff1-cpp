@@ -12,14 +12,15 @@
 #>
 
 param(
-    [string]$BuildDir = "build",
+    [string]$BuildDir = "build-release",
     [string]$Config = "Release",
-    [string]$DistDir = "dist/ff1_v1.0.0_windows_x64",
-    [string]$ZipArchive = "dist/ff1_v1.0.0_windows_x64.zip",
+    [string]$DistDir = "dist/ff1_v1.1.0_windows_x64",
+    [string]$ZipArchive = "dist/ff1_v1.1.0_windows_x64.zip",
     [switch]$SkipBuild = $false
 )
 
 $ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
 
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host "  FF1 C++ Engine - Asset-Free Release Packager (BYOR)     " -ForegroundColor Cyan
