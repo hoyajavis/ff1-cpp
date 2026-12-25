@@ -30,7 +30,7 @@ void CutsceneEngine::start_cutscene(CutsceneType type) {
             "The 4 Light Warriors return to their own time.",
             "Sarah, the King, and Matoya are waiting.",
             "The four crystals shine with eternal hope.",
-            "CREDITS: PROGRAMMED BY SQUARE & ANTIGRAVITY",
+            "CREDITS: FF1 C++ ENGINE",
             "THE END"
         };
     }

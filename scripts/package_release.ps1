@@ -1,20 +1,19 @@
 <#
 .SYNOPSIS
-    Packages Final Fantasy I (NES C++ Modern Port) into a standalone release bundle.
+    Packages FF1 C++ Engine into an asset-free Bring-Your-Own-ROM standalone release bundle.
 
 .DESCRIPTION
     1. Builds ff1_cpp in Release mode.
     2. Packages standalone binary ff1_cpp.exe with embedded icons, version metadata & manifest.
-    3. Consolidates all required ROM binary data banks into local ./data/ directory.
-    4. Generates default Modern Enhanced configuration and packages documentation (README.md, CONTROLS.md).
-    5. Validates zero third-party DLL dependencies (100% static binary).
+    3. Writes ROM_SETUP.txt explaining how users supply their own legally dumped .nes ROM.
+    4. Packages documentation (README.md, CONTROLS.md, LICENSE).
+    5. Verifies zero third-party DLL dependencies and zero copyrighted ROM/bank files.
     6. Produces standalone distribution ZIP archive for Windows x64.
 #>
 
 param(
     [string]$BuildDir = "build",
     [string]$Config = "Release",
-    [string]$DisassemblyDir = "",
     [string]$DistDir = "dist/ff1_v1.0.0_windows_x64",
     [string]$ZipArchive = "dist/ff1_v1.0.0_windows_x64.zip",
     [switch]$SkipBuild = $false
@@ -23,7 +22,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "  Final Fantasy I (NES C++) - Standalone Release Packager  " -ForegroundColor Cyan
+Write-Host "  FF1 C++ Engine - Asset-Free Release Packager (BYOR)     " -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 
 $RepoRoot = (Resolve-Path "$PSScriptRoot/..").Path
@@ -34,13 +33,13 @@ if (-not $SkipBuild) {
     if (-not (Test-Path "$BuildDir/CMakeCache.txt")) {
         Write-Error "Build directory '$BuildDir' is not configured (missing CMakeCache.txt). Configure with CMake first."
     }
-    Write-Host "[1/6] Building ff1_cpp executable ($Config) in $BuildDir..." -ForegroundColor Yellow
+    Write-Host "[1/5] Building ff1_cpp executable ($Config) in $BuildDir..." -ForegroundColor Yellow
     cmake --build $BuildDir --config $Config --target ff1_cpp
     if ($LASTEXITCODE -ne 0) {
         Write-Error "CMake $Config build failed with code $LASTEXITCODE"
     }
 } else {
-    Write-Host "[1/6] Skipping build step (-SkipBuild specified)..." -ForegroundColor DarkGray
+    Write-Host "[1/5] Skipping build step (-SkipBuild specified)..." -ForegroundColor DarkGray
 }
 
 $ExeCandidates = @(
@@ -53,64 +52,53 @@ if (-not $ExeSource) {
 }
 
 # 2. Setup Staging Output Directory
-Write-Host "[2/6] Preparing release bundle staging area: $DistDir..." -ForegroundColor Yellow
+Write-Host "[2/5] Preparing release bundle staging area: $DistDir..." -ForegroundColor Yellow
 if (Test-Path $DistDir) {
     Remove-Item -Recurse -Force $DistDir
 }
-New-Item -ItemType Directory -Force -Path "$DistDir/data" | Out-Null
+New-Item -ItemType Directory -Force -Path $DistDir | Out-Null
 
 # 3. Copy Standalone Executable
-Write-Host "[3/6] Copying executable to bundle..." -ForegroundColor Yellow
+Write-Host "[3/5] Copying executable to bundle..." -ForegroundColor Yellow
 Copy-Item $ExeSource -Destination "$DistDir/ff1_cpp.exe" -Force
 
-# 4. Consolidate Runtime Assets into data/
-Write-Host "[4/6] Consolidating Disassembly ROM binaries into ./data/..." -ForegroundColor Yellow
-if (-not $DisassemblyDir) {
-    $DisasmCandidates = @(
-        (Join-Path $RepoRoot "../FinalFantasyDisassembly_v1_0/Final Fantasy Disassembly"),
-        (Join-Path $RepoRoot "../FF1Disassembly/Final Fantasy Disassembly")
-    )
-    $DisassemblyDir = $DisasmCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
-}
-if (-not $DisassemblyDir -or -not (Test-Path $DisassemblyDir)) {
-    Write-Error "Could not locate FF1 disassembly directory. Pass -DisassemblyDir explicitly."
-}
-$DisassemblyDir = (Resolve-Path $DisassemblyDir).Path
-$BinDir = Join-Path $DisassemblyDir "bin"
-if (-not (Test-Path $BinDir)) {
-    Write-Error "Could not locate disassembly bin/ directory at $BinDir"
+# 4. Copy User Documentation, License & ROM Setup Guide
+Write-Host "[4/5] Packaging documentation, license, and ROM_SETUP.txt..." -ForegroundColor Yellow
+foreach ($doc in @("README.md", "CONTROLS.md", "LICENSE")) {
+    if (Test-Path $doc) {
+        Copy-Item $doc -Destination "$DistDir/$doc" -Force
+    }
 }
 
-# Copy CHR and Data banks from root disassembly
-Get-ChildItem -Path $DisassemblyDir -Filter "bank_*.dat" | ForEach-Object {
-    Copy-Item $_.FullName -Destination "$DistDir/data/$($_.Name)" -Force
-}
-Get-ChildItem -Path $DisassemblyDir -Filter "bank_*.bin" | ForEach-Object {
-    Copy-Item $_.FullName -Destination "$DistDir/data/$($_.Name)" -Force
-}
+$RomSetupContent = @"
+FF1 C++ Engine - Bring-Your-Own-ROM Setup
+=========================================
 
-# Copy all bin assets (formations, text, TSA, aidata, etc.)
-Get-ChildItem -Path $BinDir -Include "*.bin","*.chr","*.nam" -Recurse | ForEach-Object {
-    Copy-Item $_.FullName -Destination "$DistDir/data/$($_.Name)" -Force
-}
+This release package contains ENGINE CODE ONLY. No copyrighted game assets,
+ROMs, graphics, audio, maps, or dialogue text are included.
 
-$DataFileCount = (Get-ChildItem "$DistDir/data").Count
-Write-Host "  -> Successfully packaged $DataFileCount asset files into ./data/" -ForegroundColor Green
+To run the engine, provide your own legally dumped 256 KB iNES (.nes) ROM
+(16 x 16 KB PRG banks, CHR-RAM) using one of these methods:
 
-# 5. Copy User Documentation & Generate Default Config
-Write-Host "[5/6] Packaging documentation and default config..." -ForegroundColor Yellow
-if (Test-Path "README.md") {
-    Copy-Item "README.md" -Destination "$DistDir/README.md" -Force
-}
-if (Test-Path "CONTROLS.md") {
-    Copy-Item "CONTROLS.md" -Destination "$DistDir/CONTROLS.md" -Force
-}
-if (Test-Path "ff1_config.dat") {
-    Copy-Item "ff1_config.dat" -Destination "$DistDir/ff1_config.dat" -Force
-}
+  1. Place the .nes file in this folder next to ff1_cpp.exe (or in .\rom\)
+  2. Run: ff1_cpp.exe --rom path\to\your_rom.nes
+  3. Set the environment variable FF1_ROM_PATH to the path of your .nes file
 
-# 6. Verify Static Binary Dependencies
-Write-Host "[6/6] Verifying static binary dependencies..." -ForegroundColor Yellow
+This project is independent open-source software and is not affiliated with
+or endorsed by Square Enix Co., Ltd. or Nintendo Co., Ltd.
+"@
+Set-Content -Path "$DistDir/ROM_SETUP.txt" -Value $RomSetupContent -Encoding UTF8
+
+# 5. Verify Static Dependencies & Zero Game Assets
+Write-Host "[5/5] Verifying static dependencies and zero bundled ROM/asset files..." -ForegroundColor Yellow
+$ForbiddenExtensions = @("*.nes", "*.bin", "*.dat", "*.chr", "*.nam", "*.rom")
+$ForbiddenFiles = Get-ChildItem -Path $DistDir -Recurse -File -Include $ForbiddenExtensions
+if ($ForbiddenFiles.Count -gt 0) {
+    $names = ($ForbiddenFiles | ForEach-Object { $_.FullName }) -join ", "
+    Write-Error "ABORT: Forbidden ROM/asset files detected in staging directory: $names"
+}
+Write-Host "  -> Verified: zero .nes/.bin/.dat/.chr/.nam/.rom files in release bundle." -ForegroundColor Green
+
 $dumpbinExe = Get-Command "dumpbin.exe" -ErrorAction SilentlyContinue
 $objdumpExe = Get-Command "objdump.exe" -ErrorAction SilentlyContinue
 $dllImports = @()
@@ -150,7 +138,7 @@ $ZipSizeMB = [math]::Round(((Get-Item $ZipArchive).Length / 1MB), 2)
 $FolderSizeMB = [math]::Round(((Get-ChildItem $DistDir -Recurse | Measure-Object -Property Length -Sum).Sum / 1MB), 2)
 
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "  Release Bundle Packaged Successfully!" -ForegroundColor Green
+Write-Host "  Asset-Free Release Bundle Packaged Successfully!        " -ForegroundColor Green
 Write-Host "  Staging Folder: $DistDir ($FolderSizeMB MB uncompressed)" -ForegroundColor White
 Write-Host "  ZIP Archive:    $ZipArchive ($ZipSizeMB MB compressed)" -ForegroundColor White
 Write-Host "==========================================================" -ForegroundColor Cyan

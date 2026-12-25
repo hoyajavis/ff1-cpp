@@ -7,13 +7,7 @@
 
 namespace ff1 {
 
-MapLoader::MapLoader(const std::string& base_path) {
-    if (base_path.empty()) {
-        base_path_ = "../FinalFantasyDisassembly_v1_0/Final Fantasy Disassembly/bin";
-    } else {
-        base_path_ = base_path;
-    }
-}
+MapLoader::MapLoader(const std::string& base_path) : base_path_(base_path) {}
 
 std::vector<uint8_t> MapLoader::read_binary_file(const std::string& filename) {
     return AssetResolver::read_binary_file(base_path_, filename);

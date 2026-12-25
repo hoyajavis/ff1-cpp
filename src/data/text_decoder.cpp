@@ -40,6 +40,7 @@ static char map_single_char(uint8_t code) {
         case 0xC0: return '.';
         case 0xC1: return ' ';
         case 0xC2: return '-';
+        case 0xC3: return '.';
         case 0xC4: return '!';
         case 0xC5: return '?';
         case 0xFF: return ' ';
@@ -66,7 +67,7 @@ std::string TextDecoder::decode_string(std::span<const uint8_t> data) {
     for (size_t i = 0; i < data.size(); ++i) {
         uint8_t code = data[i];
         if (code == 0x00) break;
-        if (code == 0x05) {
+        if (code == 0x01 || code == 0x05) {
             result += '\n';
         } else if (code >= 0x1A && code <= 0x69) {
             result += decode_char(code);
@@ -89,7 +90,7 @@ std::string TextDecoder::decode_null_terminated(const uint8_t* data, size_t max_
     for (size_t i = 0; i < max_length; ++i) {
         uint8_t code = data[i];
         if (code == 0x00) break;
-        if (code == 0x05) {
+        if (code == 0x01 || code == 0x05) {
             result += '\n';
         } else if (code >= 0x1A && code <= 0x69) {
             result += decode_char(code);

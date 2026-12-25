@@ -1,6 +1,8 @@
-# Final Fantasy I (NES) C++ Port (`ff1-cpp`)
+# FF1 C++ Engine (`ff1-cpp`)
 
-A complete, modern **C++20** port of **Final Fantasy I (NES)** engineered from the ground up to achieve 100% feature completeness and total parity with **Disch's 2015 Disassembly**. The engine includes the full game storyline, all 64 standard maps + 256x256 Overworld streaming, interactive turn-based combat, 64 spells, vehicle dynamics (Ship, Canoe, Airship), all 4 Elemental Fiends, the 2000-year time loop final dungeon, Chaos final boss, and the complete Epilogue ending sequence.
+> **Legal Notice & Non-Affiliation Disclaimer**: This repository contains **engine source code only** and distributes **no copyrighted game assets, ROMs, graphics, audio, or scripts**. It is an independent open-source engine reimplementation and is not affiliated with, endorsed by, or sponsored by Square Enix Co., Ltd. or Nintendo Co., Ltd. Users must supply their own legally dumped 256 KB iNES (`.nes`) ROM file to run the game.
+
+A modern **C++20** Bring-Your-Own-ROM (BYOR) game engine for the 1987 NES RPG architecture. The engine includes the full game loop, all 64 standard maps + 256x256 Overworld streaming, interactive turn-based combat, 64 spells, vehicle dynamics (Ship, Canoe, Airship), all 4 Elemental Fiends, the 2000-year time loop final dungeon, final boss, and ending sequence.
 
 ---
 
@@ -207,31 +209,26 @@ ff1-cpp/
 - **CMake** 3.20 or newer
 - **C++20 Compatible Compiler** (MSVC 2022/2026, GCC 11+, or Clang 13+)
 
-### 📦 Obtaining the Disassembly Data
+### 📦 Supplying Your Own ROM (Bring-Your-Own-ROM)
 
-The engine parses binary tables and CHR graphics directly from Disch's Final Fantasy I disassembly. Clone or download [Entroper/FF1Disassembly](https://github.com/Entroper/FF1Disassembly) adjacent to `ff1-cpp` (or inside `ff1-cpp`):
+This project contains **zero copyrighted game assets**. To run the engine, supply your own legally dumped 256 KB iNES (`.nes`) ROM (16 × 16 KB PRG banks, CHR-RAM) using any of the following methods:
 
-```bash
-# In the parent directory containing ff1-cpp:
-git clone https://github.com/Entroper/FF1Disassembly.git
-```
+1. **Command-line flag**:
+   ```cmd
+   ff1_cpp.exe --rom path\to\your_rom.nes
+   ```
+   *(Or pass the `.nes` path directly as a positional argument.)*
+2. **Environment variable**:
+   ```cmd
+   set FF1_ROM_PATH=path\to\your_rom.nes
+   ff1_cpp.exe
+   ```
+3. **Auto-discovery**:
+   Place your `.nes` file next to `ff1_cpp.exe` (or inside a `./rom/` or `./data/` subfolder).
 
-Expected directory layout:
-```text
-Coding/
-├── ff1-cpp/
-│   ├── CMakeLists.txt
-│   ├── src/
-│   └── ...
-└── FF1Disassembly/ (or FinalFantasyDisassembly_v1_0/)
-    └── Final Fantasy Disassembly/
-        ├── bin/
-        │   ├── 0C_8000_weapondata.bin
-        │   ├── 0C_8140_armordata.bin
-        │   └── ...
-        ├── bank_00.dat .. bank_09_data.bin
-        └── ...
-```
+All ROM banks, graphics, maps, tables, music, and intro text are sliced directly from the `.nes` ROM in memory at runtime by `AssetResolver`.
+
+*(For local development with pre-extracted loose asset directories, you can also set the `FF1_ASSET_DIR` environment variable.)*
 
 ### Build Instructions
 
@@ -283,10 +280,10 @@ Comprehensive architecture guides, engineering roadmaps, and feature specificati
 
 ---
 
-## 📜 License & Credits
+## 📜 License & Legal Notice
 
 - **Engine Source Code**: Licensed under the [MIT License](LICENSE).
-- **Reference Disassembly**: [Disch (2015) Final Fantasy NES Disassembly](https://github.com/Entroper/FF1Disassembly).
-- **Original Game & Assets**: Final Fantasy (NES) © Square Enix Co., Ltd. This project is an educational, non-commercial fan port for research, archival, and preservation purposes.
+- **No Game Assets Distributed**: This repository and its release artifacts contain **no copyrighted ROMs, graphics, audio, maps, or dialogue text**. Users must supply their own legally obtained `.nes` ROM.
+- **Trademarks**: All trademarks, service marks, and game titles remain the property of their respective owners. This project is independent and not affiliated with or endorsed by Square Enix Co., Ltd. or Nintendo Co., Ltd.
 
 

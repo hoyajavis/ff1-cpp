@@ -250,4 +250,13 @@ if(FF1_ENABLE_TESTS)
     ff1_add_test(test_phase1_safety_and_persistence)
     ff1_add_test(test_phase2_gameplay_integrity)
     ff1_add_test(test_phase3_architecture_and_hygiene)
+
+    set_tests_properties(
+        test_crt_pipeline
+        test_magic_shop_ui
+        test_sfx_disassembly_parity
+        test_spell_inventory
+        test_standalone_distribution
+        PROPERTIES LABELS "rom_free"
+    )
 endif()

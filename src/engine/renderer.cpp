@@ -56,9 +56,9 @@ void Renderer::draw_battle(const BattleEngine& battle, const GameSaveData& save_
     BattleRenderer::draw_battle(surface, frame_counter_, battle, save_data, loader);
 }
 
-void Renderer::draw_intro_story(const IntroEngine& intro) {
+void Renderer::draw_intro_story(const IntroEngine& intro, const DataLoader* loader) {
     PixelSurface surface(buffer_.data(), buffer_.size(), 256, 240, width_, get_canvas_offset_x(), get_canvas_offset_y());
-    IntroRenderer::draw_intro_story(surface, frame_counter_, intro);
+    IntroRenderer::draw_intro_story(surface, frame_counter_, intro, loader);
 }
 
 void Renderer::draw_title_screen(const IntroEngine& intro, bool has_save_file, bool has_suspend_save, const DataLoader* loader) {

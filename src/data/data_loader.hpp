@@ -91,6 +91,7 @@ public:
     // NPC Dialogue & Talk Data (Phase 2 & 4)
     std::string get_dialogue(uint8_t string_id) const;
     std::array<uint8_t, 4> get_talk_data(uint8_t obj_id) const;
+    const std::vector<std::string>& get_intro_story_lines() const { return intro_story_lines_; }
     const std::vector<uint8_t>& get_bank_0A() const { return bank_0A_; }
     const std::vector<uint8_t>& get_init_game_flags() const { return init_game_flags_; }
     // Battle Domains & Random Encounter Formation Selection
@@ -168,6 +169,7 @@ private:
     std::vector<uint8_t> bank_0A_;         // bank_0A.dat (16KB, dialogue ptrs and strings)
     std::vector<uint8_t> talk_data_;       // 0E_95D5_objectdata.bin (832 bytes: 208 x 4)
     std::vector<uint8_t> init_game_flags_; // lut_InitGameFlags: 256 bytes from bank_00 offset 0x2F00
+    std::vector<std::string> intro_story_lines_; // Decoded from 0D_BF20_introtext.bin
 
     std::vector<uint8_t> read_binary_file(const std::string& filename);
 };

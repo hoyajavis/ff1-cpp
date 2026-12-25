@@ -7,13 +7,7 @@
 
 namespace ff1 {
 
-DataLoader::DataLoader(const std::string& base_path) {
-    if (base_path.empty()) {
-        base_path_ = "../FinalFantasyDisassembly_v1_0/Final Fantasy Disassembly/bin";
-    } else {
-        base_path_ = base_path;
-    }
-}
+DataLoader::DataLoader(const std::string& base_path) : base_path_(base_path) {}
 
 std::vector<uint8_t> DataLoader::read_binary_file(const std::string& filename) {
     return AssetResolver::read_binary_file(base_path_, filename);
@@ -855,6 +849,23 @@ bool DataLoader::load_dialogue_and_talk_data() {
         init_game_flags_.assign(chr_bank_00_.begin() + 0x2F00, chr_bank_00_.begin() + 0x2F00 + 256);
     } else {
         init_game_flags_.resize(256, 1);
+    }
+
+    // Load opening intro story text from Bank 0D ($BF20, 224 bytes)
+    intro_story_lines_.clear();
+    auto intro_bytes = read_binary_file("0D_BF20_introtext.bin");
+    if (!intro_bytes.empty()) {
+        std::string decoded = TextDecoder::decode_null_terminated(intro_bytes.data(), intro_bytes.size());
+        size_t pos = 0;
+        while (pos <= decoded.size()) {
+            size_t nl = decoded.find('\n', pos);
+            if (nl == std::string::npos) {
+                intro_story_lines_.push_back(decoded.substr(pos));
+                break;
+            }
+            intro_story_lines_.push_back(decoded.substr(pos, nl - pos));
+            pos = nl + 1;
+        }
     }
 
     return true;

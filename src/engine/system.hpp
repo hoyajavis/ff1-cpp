@@ -40,7 +40,7 @@ public:
     System(System&&) = delete;
     System& operator=(System&&) = delete;
 
-    bool init(const char* title = "Final Fantasy I (NES Port in C++)");
+    bool init(const char* title = "FF1 C++ Engine");
     void shutdown();
 
     void update_texture(

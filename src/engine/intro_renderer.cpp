@@ -13,33 +13,20 @@
 
 namespace ff1 {
 
-void IntroRenderer::draw_intro_story(PixelSurface& surface, uint64_t frame_counter, const IntroEngine& intro) {
+void IntroRenderer::draw_intro_story(PixelSurface& surface, uint64_t frame_counter, const IntroEngine& intro, const DataLoader* loader) {
     (void)intro;
     UIRenderer::clear(surface, 0xFF000000);
 
-    // Opening Prologue Story Text (from NES 0D_BF20_introtext.bin)
-    static const char* story_lines[] = {
-        "The world is veiled in",
-        "darkness. The wind stops,",
-        "the sea is wild, and the",
-        "earth begins to rot.",
-        "The people wait, their",
-        "only hope, a prophecy....",
-        "",
-        "\"When the world is in",
-        " darkness, Four Warriors",
-        " will come....\"",
-        "",
-        "After a long journey,",
-        "four young warriors arrive,",
-        "each holding an ORB."
-    };
-
     int start_y = 4;
-    for (int i = 0; i < 14; ++i) {
-        if (story_lines[i][0] != '\0') {
-            Font::draw_string(surface, 3, start_y + i, story_lines[i]);
+    if (loader && !loader->get_intro_story_lines().empty()) {
+        const auto& story_lines = loader->get_intro_story_lines();
+        for (size_t i = 0; i < story_lines.size() && (start_y + static_cast<int>(i)) < 21; ++i) {
+            if (!story_lines[i].empty()) {
+                Font::draw_string(surface, 0, start_y + static_cast<int>(i), story_lines[i]);
+            }
         }
+    } else {
+        Font::draw_string(surface, 3, 10, "OPENING STORY UNAVAILABLE");
     }
 
     // Flashing prompt at bottom
@@ -82,10 +69,6 @@ void IntroRenderer::draw_title_screen(PixelSurface& surface, const IntroEngine& 
     } else {
         Font::draw_string(surface, 9, 14, ">");
     }
-
-    // Bottom Copyright text
-    Font::draw_string(surface, 8, 25, "(C) 1987 SQUARE");
-    Font::draw_string(surface, 7, 27, "(C) 1990 NINTENDO");
 }
 
 void IntroRenderer::draw_preset_selection(PixelSurface& surface, const IntroEngine& intro) {

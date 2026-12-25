@@ -3,10 +3,10 @@
   <assemblyIdentity
     version="1.0.0.0"
     processorArchitecture="*"
-    name="Square.FinalFantasy.FF1Cpp"
+    name="OpenSource.FF1CppEngine"
     type="win32"
   />
-  <description>Final Fantasy I (NES C++ Modern Port)</description>
+  <description>FF1 C++ Engine (Bring-Your-Own-ROM)</description>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
     <security>
       <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">

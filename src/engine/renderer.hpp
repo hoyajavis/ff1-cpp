@@ -52,7 +52,7 @@ public:
     void draw_battle(const BattleEngine& battle, const GameSaveData& save_data, const DataLoader& loader);
 
     // Title Screen, Presets & Party Creation Rasterizers
-    void draw_intro_story(const IntroEngine& intro);
+    void draw_intro_story(const IntroEngine& intro, const DataLoader* loader = nullptr);
     void draw_title_screen(const IntroEngine& intro, bool has_save_file, bool has_suspend_save = false, const DataLoader* loader = nullptr);
     void draw_preset_selection(const IntroEngine& intro);
     void draw_custom_config(const IntroEngine& intro, const QoLSettings* qol);

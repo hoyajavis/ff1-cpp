@@ -20,13 +20,13 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "CompanyName",      "Square Co., Ltd. / Modern C++ Community"
-            VALUE "FileDescription",  "Final Fantasy I (NES C++ Modern Port)"
+            VALUE "CompanyName",      "Open Source Contributors"
+            VALUE "FileDescription",  "FF1 C++ Engine (Bring-Your-Own-ROM)"
             VALUE "FileVersion",      "1.0.0.0"
             VALUE "InternalName",     "ff1_cpp"
-            VALUE "LegalCopyright",   "Port (c) 2026. Original Game (c) 1987 Square Co., Ltd."
+            VALUE "LegalCopyright",   "MIT License - Engine source code only; no game assets included."
             VALUE "OriginalFilename", "ff1_cpp.exe"
-            VALUE "ProductName",      "Final Fantasy I"
+            VALUE "ProductName",      "FF1 C++ Engine"
             VALUE "ProductVersion",   "1.0.0"
         END
     END

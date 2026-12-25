@@ -24,11 +24,6 @@ int main(int argc, char* argv[]) {
     // Test 1: DataLoader Initialization
     ff1::DataLoader loader("");
     bool loaded = loader.load_all();
-    if (!loaded) {
-        ff1::DataLoader loader2("../FinalFantasyDisassembly_v1_0/Final Fantasy Disassembly/bin");
-        loaded = loader2.load_all();
-        if (loaded) loader = std::move(loader2);
-    }
     std::cout << "[Test 1] DataLoader status: " << (loaded ? "SUCCESS" : "FAILED") << std::endl;
     FF1_ASSERT(loaded && "DataLoader failed to load NES binary assets!");
 

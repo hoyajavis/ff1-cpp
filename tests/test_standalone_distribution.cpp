@@ -5,6 +5,7 @@
 #include "engine/qol_settings.hpp"
 #include "core/intro_engine.hpp"
 #include "data/asset_resolver.hpp"
+#include "data/text_decoder.hpp"
 
 using namespace ff1;
 
@@ -129,6 +130,68 @@ int main() {
         FF1_ASSERT(missing.empty() && "Non-existent files must return empty string");
 
         std::cout << "  -> SUCCESS: AssetResolver search candidates and binary reading verified." << std::endl;
+    }
+
+    // --- TEST 4: SYNTHETIC IN-MEMORY iNES ROM ADAPTER & TEXT DECODER ---
+    std::cout << "Running Test 4: Synthetic iNES ROM Adapter & TextDecoder..." << std::endl;
+    {
+        AssetResolver::unload_rom();
+
+        // Reject invalid magic and truncated buffers
+        std::vector<uint8_t> bad_magic(16 + 262144, 0);
+        FF1_ASSERT(!AssetResolver::load_rom_from_memory(bad_magic.data(), bad_magic.size(), "bad_magic.nes"));
+        std::vector<uint8_t> truncated(16 + 1024, 0);
+        truncated[0] = 'N'; truncated[1] = 'E'; truncated[2] = 'S'; truncated[3] = 0x1A; truncated[4] = 16;
+        FF1_ASSERT(!AssetResolver::load_rom_from_memory(truncated.data(), truncated.size(), "truncated.nes"));
+        FF1_ASSERT(!AssetResolver::is_rom_loaded());
+
+        // Build clean-room synthetic 256 KB iNES ROM (zero copyrighted data)
+        std::vector<uint8_t> synth(16 + 262144, 0xAA);
+        synth[0] = 'N'; synth[1] = 'E'; synth[2] = 'S'; synth[3] = 0x1A;
+        synth[4] = 16; // 16 x 16 KB PRG banks
+        synth[5] = 0;  // CHR-RAM
+        for (size_t i = 6; i < 16; ++i) synth[i] = 0;
+
+        auto write_sentinel = [&](size_t bank, size_t offset, uint8_t value, size_t length) {
+            size_t base = 16 + bank * 0x4000 + offset;
+            for (size_t i = 0; i < length; ++i) {
+                synth[base + i] = static_cast<uint8_t>((value + i) & 0xFF);
+            }
+        };
+
+        write_sentinel(0x00, 0x0000, 0x11, 16384); // bank_00.dat
+        write_sentinel(0x09, 0x3700, 0x22, 640);   // minimap_title.chr
+        write_sentinel(0x0C, 0x0000, 0x33, 320);   // 0C_8000_weapondata.bin
+        write_sentinel(0x0D, 0x3F20, 0x44, 224);   // 0D_BF20_introtext.bin
+        write_sentinel(0x0E, 0x15D5, 0x55, 832);   // 0E_95D5_objectdata.bin
+
+        FF1_ASSERT(AssetResolver::load_rom_from_memory(synth.data(), synth.size(), "synthetic.nes"));
+        FF1_ASSERT(AssetResolver::is_rom_loaded());
+        FF1_ASSERT(AssetResolver::get_loaded_rom_path() == "synthetic.nes");
+        FF1_ASSERT(AssetResolver::resolve_asset_path("", "0C_8000_weapondata.bin") == "rom://0C_8000_weapondata.bin");
+
+        auto check_slice = [](const std::string& name, uint8_t start_val, size_t expected_len) {
+            auto bytes = AssetResolver::read_binary_file("", name);
+            FF1_ASSERT(bytes.size() == expected_len);
+            FF1_ASSERT(bytes[0] == start_val);
+            FF1_ASSERT(bytes[expected_len - 1] == static_cast<uint8_t>((start_val + expected_len - 1) & 0xFF));
+        };
+
+        check_slice("bank_00.dat", 0x11, 16384);
+        check_slice("minimap_title.chr", 0x22, 640);
+        check_slice("0C_8000_weapondata.bin", 0x33, 320);
+        check_slice("0D_BF20_introtext.bin", 0x44, 224);
+        check_slice("0E_95D5_objectdata.bin", 0x55, 832);
+
+        AssetResolver::unload_rom();
+        FF1_ASSERT(!AssetResolver::is_rom_loaded());
+
+        // Verify TextDecoder handles 0x01 newline, 0x05 newline, and 0x69 ("..")
+        const uint8_t encoded[] = { 0x8A, 0x01, 0x8B, 0x05, 0x69, 0x00 }; // "A\nB\n.."
+        std::string decoded = TextDecoder::decode_null_terminated(encoded, sizeof(encoded));
+        FF1_ASSERT(decoded == "A\nB\n..");
+
+        std::cout << "  -> SUCCESS: Synthetic ROM adapter and TextDecoder verified." << std::endl;
     }
 
     std::cout << "==========================================================" << std::endl;

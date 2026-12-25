@@ -41,7 +41,7 @@ bool GameApp::init(const std::string& base_data_path, const std::string& mod_pat
     minigame_.close_game();
 
     // 3. System (Window / Renderer)
-    if (!sys_.init("Final Fantasy I - NES C++ Port")) {
+    if (!sys_.init("FF1 C++ Engine")) {
         return false;
     }
 
@@ -646,7 +646,7 @@ void GameApp::update(float dt) {
                 game_save_.key_items_and_flags[QuestFlag::GAME_COMPLETED] = 1;
                 cutscene_.start_cutscene(CutsceneType::ENDING_CREDITS);
                 audio_.play_music(MusicTrack::FANFARE);
-                dialogue_msg_ = "The 2000 year time loop is broken! Final Fantasy I Complete!";
+                dialogue_msg_ = "The 2000 year time loop is broken! Game Complete!";
             } else {
                 MusicTrack resume_track = MusicTrack::OVERWORLD;
                 if (map_engine_.get_map_type() == MapType::OVERWORLD) {
@@ -691,7 +691,7 @@ void GameApp::render() {
     renderer_.clear(0xFF102040);
 
     if (intro_engine_.get_state() == IntroState::INTRO_STORY) {
-        renderer_.draw_intro_story(intro_engine_);
+        renderer_.draw_intro_story(intro_engine_, &loader_);
     } else if (intro_engine_.get_state() == IntroState::TITLE_SCREEN) {
         bool has_suspend = SaveSystem::has_suspend_save("quicksave.sav");
         renderer_.draw_title_screen(intro_engine_, has_save_, has_suspend, &loader_);

@@ -68,7 +68,7 @@ static void draw_dragon_decor(PixelSurface& surface, const uint8_t* decor_data, 
 void MenuRenderer::draw_title_banner(PixelSurface& surface, const DataLoader& loader, int x, int y) {
     const auto& title_chr = loader.get_minimap_title_chr();
     if (title_chr.size() < 640) {
-        Font::draw_string(surface, x / 8 + 1, y / 8, "FINAL FANTASY", 0xFFF8D878);
+        Font::draw_string(surface, x / 8 + 1, y / 8, "WORLD MAP", 0xFFF8D878);
         return;
     }
 
