@@ -213,17 +213,19 @@ ff1-cpp/
 
 This project contains **zero copyrighted game assets**. To run the engine, supply your own legally dumped 256 KB iNES (`.nes`) ROM (16 × 16 KB PRG banks, CHR-RAM) using any of the following methods:
 
-1. **Command-line flag**:
+1. **Interactive GUI Launcher (easiest)**:
+   Just double-click `ff1_cpp.exe` — a built-in ROM selector opens automatically where you can click **Browse for ROM...** (native OS file picker) or **drag & drop** a `.nes` file onto the window. Your selection is remembered in `ff1_rom.path`. Pass `--choose-rom` anytime to switch ROMs.
+2. **Command-line flag**:
    ```cmd
    ff1_cpp.exe --rom path\to\your_rom.nes
    ```
    *(Or pass the `.nes` path directly as a positional argument.)*
-2. **Environment variable**:
+3. **Environment variable**:
    ```cmd
    set FF1_ROM_PATH=path\to\your_rom.nes
    ff1_cpp.exe
    ```
-3. **Auto-discovery**:
+4. **Auto-discovery**:
    Place your `.nes` file next to `ff1_cpp.exe` (or inside a `./rom/` or `./data/` subfolder).
 
 All ROM banks, graphics, maps, tables, music, and intro text are sliced directly from the `.nes` ROM in memory at runtime by `AssetResolver`.

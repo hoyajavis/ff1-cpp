@@ -6,6 +6,7 @@
 #include "core/intro_engine.hpp"
 #include "data/asset_resolver.hpp"
 #include "data/text_decoder.hpp"
+#include "ui/rom_launcher.hpp"
 
 using namespace ff1;
 
@@ -192,6 +193,20 @@ int main() {
         FF1_ASSERT(decoded == "A\nB\n..");
 
         std::cout << "  -> SUCCESS: Synthetic ROM adapter and TextDecoder verified." << std::endl;
+    }
+
+    // --- TEST 5: ROM LAUNCHER SAVED PATH PERSISTENCE ---
+    std::cout << "Running Test 5: RomLauncher Saved Path Persistence..." << std::endl;
+    {
+        const std::string test_path_cfg = "test_rom_path.cfg";
+        if (std::filesystem::exists(test_path_cfg)) {
+            std::filesystem::remove(test_path_cfg);
+        }
+        FF1_ASSERT(RomLauncher::load_saved_rom_path(test_path_cfg).empty());
+        FF1_ASSERT(RomLauncher::save_rom_path("C:/Games/my_rom.nes", test_path_cfg));
+        FF1_ASSERT(RomLauncher::load_saved_rom_path(test_path_cfg) == "C:/Games/my_rom.nes");
+        std::filesystem::remove(test_path_cfg);
+        std::cout << "  -> SUCCESS: RomLauncher path persistence round-trip verified." << std::endl;
     }
 
     std::cout << "==========================================================" << std::endl;

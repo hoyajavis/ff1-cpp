@@ -121,6 +121,8 @@ set(FF1_CORE_SOURCES
     src/ui/font.cpp
     src/ui/hud_widgets.hpp
     src/ui/hud_widgets.cpp
+    src/ui/rom_launcher.hpp
+    src/ui/rom_launcher.cpp
     
     # Core Gameplay Engines & Application Shell
     src/core/game_app.hpp
@@ -174,6 +176,9 @@ target_include_directories(ff1_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(ff1_core PUBLIC SDL2::SDL2-static)
 if(OpenMP_CXX_FOUND)
     target_link_libraries(ff1_core PUBLIC OpenMP::OpenMP_CXX)
+endif()
+if(WIN32)
+    target_link_libraries(ff1_core PUBLIC comdlg32)
 endif()
 
 ff1_configure_target(ff1_core)

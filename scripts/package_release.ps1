@@ -81,9 +81,12 @@ ROMs, graphics, audio, maps, or dialogue text are included.
 To run the engine, provide your own legally dumped 256 KB iNES (.nes) ROM
 (16 x 16 KB PRG banks, CHR-RAM) using one of these methods:
 
-  1. Place the .nes file in this folder next to ff1_cpp.exe (or in .\rom\)
-  2. Run: ff1_cpp.exe --rom path\to\your_rom.nes
-  3. Set the environment variable FF1_ROM_PATH to the path of your .nes file
+  1. Just launch ff1_cpp.exe - the built-in ROM selector opens automatically
+     (click "Browse for ROM..." or drag & drop a .nes file onto the window)
+     Your choice is remembered in ff1_rom.path. Pass --choose-rom to change it.
+  2. Place the .nes file in this folder next to ff1_cpp.exe (or in .\rom\)
+  3. Run: ff1_cpp.exe --rom path\to\your_rom.nes
+  4. Set the environment variable FF1_ROM_PATH to the path of your .nes file
 
 This project is independent open-source software and is not affiliated with
 or endorsed by Square Enix Co., Ltd. or Nintendo Co., Ltd.
