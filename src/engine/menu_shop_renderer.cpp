@@ -1,5 +1,6 @@
 #include "menu_renderer.hpp"
 #include "ui_renderer.hpp"
+#include "chr_decoder.hpp"
 #include "ui/font.hpp"
 #include "ui/hud_widgets.hpp"
 #include "ui/window_box.hpp"
@@ -39,10 +40,49 @@ void MenuRenderer::draw_shop(PixelSurface& surface, const MenuEngine& menu, cons
     }
     Font::draw_string(surface, 2, 1, shop_title);
 
-    // Draw Shopkeeper counter and avatar
-    UIRenderer::draw_rect(surface, 32, 32, 64, 32, 0xFF402818); // Wooden Counter
-    UIRenderer::draw_rect(surface, 56, 16, 16, 16, 0xFF5090D0); // Shopkeeper Sprite Head
-    Font::draw_string(surface, 7, 2, "o_o");
+    // Shopkeeper portrait & counter (centered cleanly below the shop title)
+    uint8_t shop_gfx_id = 10; // Default: Townsperson / Merchant
+    switch (shop.type) {
+        case ShopType::WEAPON:      shop_gfx_id = (save_data.cur_map == 19) ? 12 : 18; break; // Dwarf in Dwarven Cave, Guard elsewhere
+        case ShopType::ARMOR:       shop_gfx_id = 1;  break; // Craftsman / Townsman
+        case ShopType::WHITE_MAGIC: shop_gfx_id = 11; break; // Sage / Cleric
+        case ShopType::BLACK_MAGIC: shop_gfx_id = 5;  break; // Sorceress / Mage
+        case ShopType::ITEM:        shop_gfx_id = 10; break; // Merchant / Townsperson
+        case ShopType::CARAVAN:     shop_gfx_id = 19; break; // Traveler / Captain
+        case ShopType::INN:         shop_gfx_id = 2;  break; // Townswoman / Innkeeper
+        case ShopType::CLINIC:      shop_gfx_id = 24; break; // Healer / Doctor
+    }
+
+    // Subtle interior wall backdrop so 0x0F black sprite outlines read clearly in every town
+    UIRenderer::draw_rect(surface, 24, 24, 80, 26, 0xFF242234);
+    UIRenderer::draw_rect(surface, 24, 24, 80, 1, 0xFF3A3652);
+
+    const int spr_x = 56;
+    const int spr_y = 32;
+    const uint8_t* npc_chr = loader.get_npc_chr_data(shop_gfx_id);
+    if (npc_chr) {
+        // Authentic town NPC palettes (top half = sprite pal 2, bottom half = sprite pal 3)
+        auto pal_top = loader.get_npc_sprite_palette(0, save_data.cur_map, save_data.in_overworld);
+        auto pal_bot = loader.get_npc_sprite_palette(1, save_data.cur_map, save_data.in_overworld);
+        // Front-facing standing 2x2 tile indices from lut_2x2MapObj_Down[0]
+        PixelBuffer8x8 ul = CHRDecoder::decode_chr_tile(npc_chr + 0x00 * 16, pal_top, false, false, true);
+        PixelBuffer8x8 ur = CHRDecoder::decode_chr_tile(npc_chr + 0x01 * 16, pal_top, false, false, true);
+        PixelBuffer8x8 dl = CHRDecoder::decode_chr_tile(npc_chr + 0x02 * 16, pal_bot, false, false, true);
+        PixelBuffer8x8 dr = CHRDecoder::decode_chr_tile(npc_chr + 0x03 * 16, pal_bot, false, false, true);
+        UIRenderer::draw_chr_tile(surface, spr_x, spr_y, ul);
+        UIRenderer::draw_chr_tile(surface, spr_x + 8, spr_y, ur);
+        UIRenderer::draw_chr_tile(surface, spr_x, spr_y + 8, dl);
+        UIRenderer::draw_chr_tile(surface, spr_x + 8, spr_y + 8, dr);
+    } else {
+        UIRenderer::draw_rect(surface, spr_x, spr_y, 16, 16, 0xFF5090D0);
+    }
+
+    // Wooden shop counter in front of the shopkeeper
+    UIRenderer::draw_rect(surface, 24, 46, 80, 4, 0xFF8C5A32);  // Countertop
+    UIRenderer::draw_rect(surface, 24, 46, 80, 1, 0xFFB07848);  // Top highlight
+    UIRenderer::draw_rect(surface, 24, 50, 80, 20, 0xFF5A341C); // Front wood panel
+    UIRenderer::draw_rect(surface, 24, 50, 80, 1, 0xFF3E2212);  // Under-lip shadow
+    UIRenderer::draw_rect(surface, 24, 69, 80, 1, 0xFF3E2212);  // Bottom shadow
 
     // 2. Top-Right Box: Party GP & Status / Action selection (X=16, Y=0, W=16, H=10)
     WindowBox::draw_box(surface, 16, 0, 16, 10);
@@ -332,7 +372,7 @@ void MenuRenderer::draw_shop(PixelSurface& surface, const MenuEngine& menu, cons
                 // Caravan or other shop dialogue
                 auto dlg_lines = data_utils::wrap_text(dlg, 14);
                 for (size_t i = 0; i < dlg_lines.size() && i < 4; ++i) {
-                    Font::draw_string(surface, 18, 12 + static_cast<int>(i), dlg_lines[i]);
+                    Font::draw_string(surface, 17, 12 + static_cast<int>(i), dlg_lines[i]);
                 }
             }
         }
@@ -346,7 +386,7 @@ void MenuRenderer::draw_shop(PixelSurface& surface, const MenuEngine& menu, cons
         // Wrap dialogue text into 14-char lines (only for modes without a custom header panel)
         auto dlg_lines = data_utils::wrap_text(dlg, 14);
         for (size_t i = 0; i < dlg_lines.size() && i < 4; ++i) {
-            Font::draw_string(surface, 18, 12 + static_cast<int>(i), dlg_lines[i]);
+            Font::draw_string(surface, 17, 12 + static_cast<int>(i), dlg_lines[i]);
         }
     }
 
